@@ -1,6 +1,6 @@
 # Plan de l'étape 1 : moteur piloté par YAML, validation et `--plan`
 
-Validé le 2026-12-14. Spécification : [SPEC.md](SPEC.md), § 4, 5, 6 et 14.
+Validé et réalisé le 2026-12-14 ; revues de code et de sécurité traitées. Spécification : [SPEC.md](SPEC.md), § 4, 5, 6 et 14.
 
 **But :** tirer du script v1.0 un paquet Python qui lit une configuration YAML, la valide, affiche
 le plan du serveur et calcule les permissions, sans rien perdre du comportement d'origine.
@@ -106,7 +106,7 @@ Sans `.reference/`, ces tests sont **ignorés avec un message visible**, jamais 
 **Tests publics**, sur l'exemple neutre : plan attendu et table des droits écrits à la main. Ils
 fixent les cas particuliers du v1.0 :
 
-- le candidat ne peut pas joindre de fichier ;
+- le candidat ne peut pas joindre de fichier, même dans un salon ouvert à tous (cas absent du v1.0) ;
 - en lecture seule, seul le staff écrit ;
 - dans un salon ouvert à tous, le staff reçoit des droits propres ;
 - une catégorie est réservée au staff par défaut, avec des droits vocaux si tous ses salons sont
@@ -125,15 +125,16 @@ services:
     working_dir: /work
     volumes: [".:/work:ro"]
     user: "1009:1009"
-    networks: [internal]
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment: {HOME: /tmp, PYTHONPATH: /work/src, PYTHONDONTWRITEBYTECODE: "1"}
     deploy: {resources: {limits: {cpus: "1.0", memory: 512M, pids: 256}}}
-networks:
-  internal: {name: discord-alliance-kit-internal, external: true}
 ```
 
 - Image `python:3.12.16-slim-trixie`, dépendances figées dans `tests/requirements.txt`.
 - Le dépôt est monté en **lecture seule** : un test ne peut pas le modifier.
+- Aucun réseau ni droit superflu, depuis la revue de sécurité.
 - Le service n'est pas déclaré dans `app.yaml` et ne démarre jamais seul.
 - Commande : `sudo appctl run tests pytest`. Après un changement de dépendance :
   `sudo appctl build tests`.

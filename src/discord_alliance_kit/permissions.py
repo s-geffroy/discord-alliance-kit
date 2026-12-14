@@ -10,7 +10,9 @@ _JAMAIS = {"create_instant_invite": False, "mention_everyone": False}
 
 
 def droits_role(config: Configuration, cle: str) -> frozenset[str]:
-    """Droits globaux d'un rôle sur le serveur."""
+    """Droits globaux d'un rôle du kit. Ceux de @everyone se règlent à l'installation."""
+    if cle not in {r.cle for r in config.roles}:
+        raise ValueError(f"{cle} n'est pas un rôle de la configuration")
     if cle == config.fonctions.direction:
         return frozenset({"administrator"})
     if cle == config.fonctions.conseil:
@@ -37,7 +39,9 @@ def _droits(config, acces, lecture_seule, vocal):
                            "use_voice_activation": True, **_JAMAIS}
         else:
             ecrire = not lecture_seule or cle in staff
-            droits[cle] = _droits_texte(ecrire, joindre=ecrire and cle != config.fonctions.candidat)
+            # Ouvert à tous, un salon l'est aussi aux candidats et aux arrivants sans rôle.
+            droits[cle] = _droits_texte(
+                ecrire, joindre=ecrire and cle not in (TOUS, config.fonctions.candidat))
     if TOUS in acces:
         # Même dans un salon public en lecture seule, le staff peut écrire.
         for cle in staff:

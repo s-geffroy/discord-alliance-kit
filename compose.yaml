@@ -23,8 +23,11 @@ services:
       - .:/work:ro
     # uid et gid de l'utilisateur applicatif sur CE VPS.
     user: "1009:1009"
-    networks:
-      - internal
+    # Aucun droit superflu, et aucun reseau : les tests n'en ont pas besoin, et
+    # une dependance compromise ne pourrait rien envoyer dehors.
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       HOME: /tmp
       PYTHONPATH: /work/src
@@ -35,8 +38,3 @@ services:
           cpus: "1.0"
           memory: 512M
           pids: 256
-
-networks:
-  internal:
-    name: discord-alliance-kit-internal
-    external: true

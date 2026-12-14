@@ -28,3 +28,8 @@ def test_les_exclusions_d_origine_sont_conservees():
 def test_le_temoin_prive_est_ignore_par_git_et_par_docker():
     for fichier in (".gitignore", ".dockerignore"):
         assert ".reference/" in (RACINE / fichier).read_text(encoding="utf-8").splitlines()
+
+
+def test_les_fichiers_prives_probables_sont_ignores_par_git():
+    lignes = (RACINE / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert {".env*", "*.env", ".reference*", "/state/", "/*alliance*.yaml"} <= set(lignes)

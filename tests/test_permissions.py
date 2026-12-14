@@ -1,4 +1,6 @@
 """Table des droits écrite à la main, sur l'exemple neutre."""
+import dataclasses
+
 import pytest
 
 from conftest import EXEMPLE
@@ -67,3 +69,16 @@ def test_droits_globaux_des_roles():
         "adjoint": frozenset({"manage_messages", "kick_members"}),
         "chef": frozenset({"administrator"}),
     }
+
+
+def test_dans_un_salon_ouvert_a_tous_seul_le_staff_joint_des_fichiers():
+    ouvert = dataclasses.replace(SALONS["regles"], lecture_seule=False)
+    assert droits_salon(CONFIG, ouvert) == {
+        "everyone": ECRITURE | {"attach_files": False},
+        "adjoint": STAFF_SALON_PUBLIC, "chef": STAFF_SALON_PUBLIC}
+
+
+@pytest.mark.parametrize("cle", ["everyone", "zzz"])
+def test_les_droits_d_un_role_hors_configuration_ne_sont_pas_inventes(cle):
+    with pytest.raises(ValueError, match=cle):
+        droits_role(CONFIG, cle)

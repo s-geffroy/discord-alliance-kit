@@ -63,6 +63,8 @@ premier commit.
 | `roles` | clé, nom, couleur, du rang le plus bas au plus haut |
 | `fonctions` | lien entre les fonctions du moteur et les rôles |
 | `categories` | salons : nom, type, sujet, accès, lecture seule, guide |
+| `bot` | salons d'invitation, de journal, d'alerte et de webhooks |
+| `textes` | messages du bot à personnaliser (facultatif) |
 | `modules` | modules activés, salons cibles, réglages |
 
 ### 4.2 Fonctions du moteur
@@ -122,7 +124,13 @@ categories:
     salons:
       - {nom: "annonces", type: texte, acces: [interne], lecture_seule: true}
       - {nom: "planning", type: texte, acces: [interne]}
+      - {nom: "journal", type: texte, acces: [staff]}
       - {nom: "vocal", type: vocal, acces: [interne]}
+
+bot:
+  salon_invitation: "regles"
+  salon_journal: "journal"
+  salon_alerte: "planning"
 
 modules:
   classement: {actif: true, salon: "annonces", heure: "08:00"}
@@ -141,7 +149,10 @@ et la correction attendue. Sont refusés :
 - une fonction obligatoire non reliée à un rôle ;
 - un guide qui dépasse 2 000 caractères avec son marqueur, limite d'un message Discord
   **[VÉRIFIÉ]** ;
-- un token ou une URL de webhook dans le fichier ;
+- un token ou une URL de webhook dans le fichier. Un secret d'une autre forme, comme le « client
+  secret », ne se reconnaît pas ; les messages d'erreur masquent donc toute longue valeur ;
+- un rôle d'alerte, un salon d'invitation ou de webhook que ses destinataires ne verraient pas ou
+  qui serait visible hors de l'alliance ;
 - un module qui affiche des coordonnées dans un salon ouvert aux candidats, aux invités ou à tous
   **[PROPOSITION]**.
 
@@ -501,5 +512,8 @@ distinct du serveur de toute alliance.
 4. **Fichiers servis par Jekyll.** Tout fichier non exclu est publié sur le site. Ajouter le code,
    les tests, le Dockerfile et les fichiers de projet à `exclude:` dans `_config.yml` avant leur
    premier push.
-5. **Langues.** Les textes du bot sont d'abord en français. Faut-il prévoir l'anglais dès la
+5. **Droits à fixer à l'étape 2.** Ceux de `@everyone` sur le serveur (§ 6), ceux du bot dans les
+   salons privés s'il n'a pas Administrator, et les droits vocaux que le script v1.0 ne règle pas
+   (partage d'écran, messages et fichiers dans le salon vocal).
+6. **Langues.** Les textes du bot sont d'abord en français. Faut-il prévoir l'anglais dès la
    première version ?

@@ -1,4 +1,5 @@
-.env
+.env*
+*.env
 *.log
 
 # Sortie du constructeur Jekyll. GitHub la refabrique a chaque push : elle n'a
@@ -21,6 +22,11 @@ Gemfile.lock
 # Temoin prive de non-regression : donnees d'une alliance reelle. Ce depot est
 # public, historique compris : ne jamais forcer son ajout.
 .reference/
+.reference*
+
+# Configuration d'une vraie alliance posee a la racine, et etat du bot.
+/*alliance*.yaml
+/state/
 
 # Python
 __pycache__/

@@ -127,6 +127,46 @@ REFUS = {
         lambda d: d["modules"]["operations"].update(salon="diplomatie"), "modules.operations.salon : "),
     "coordonnees visibles de tous": (
         lambda d: d["modules"]["inactifs"].update(salon="regles"), "modules.inactifs.salon : "),
+    "role nomme @everyone": (lambda d: d["roles"][2].update(nom="@everyone"), "roles[2].nom : "),
+    "role nomme Everyone": (lambda d: d["roles"][2].update(nom="Everyone"), "roles[2].nom : "),
+    "role nomme here": (lambda d: d["roles"][2].update(nom="@here"), "roles[2].nom : "),
+    "espace au bout d'un role": (lambda d: d["roles"][1].update(nom="Nouveau "), "roles[1].nom : "),
+    "retour a la ligne dans un role": (lambda d: d["roles"][1].update(nom="A\nB"), "roles[1].nom : "),
+    "espace au bout d'une categorie": (lambda d: d["categories"][1].update(nom="Accueil "), "categories[1].nom : "),
+    "espace au bout d'un salon vocal": (lambda d: salon(d, "Salon vocal").update(nom=" Salon vocal"), "salons[0].nom : "),
+    "retour a la ligne dans l'alliance": (lambda d: d["alliance"].update(nom="A\n\nRoles"), "alliance.nom : "),
+    "alerte vers les candidats": (lambda d: d["fonctions"].update(alerte="nouveau"), "fonctions.alerte : "),
+    "alerte vers les invites": (lambda d: d["fonctions"].update(alerte="visiteur"), "fonctions.alerte : "),
+    "rang candidat": (lambda d: d["roles"].insert(2, d["roles"].pop(0)), "au-dessus de « candidat »"),
+    "rang invite": (lambda d: d["roles"].insert(2, d["roles"].pop(1)), "au-dessus de « invite »"),
+    "rang membre": (lambda d: d["roles"].insert(5, d["roles"].pop(2)), "au-dessus de « membre »"),
+    "trop de roles": (
+        lambda d: d["roles"].extend({"cle": f"r{i}", "nom": f"R{i}", "couleur": "#000000"} for i in range(250)),
+        "roles : 250"),
+    "trop de salons sur le serveur": (
+        lambda d: d["categories"].extend(
+            {"nom": f"C{i}", "salons": [{"nom": f"c{i}-{j}", "type": "texte", "acces": ["staff"]}
+                                        for j in range(50)]} for i in range(10)),
+        "categories : 500"),
+    "module inactif vers salon inconnu": (
+        lambda d: d["modules"].update(operations={"actif": False, "salon": "zzz"}), "modules.operations.salon : "),
+    "module inactif avec heure invalide": (
+        lambda d: d["modules"].update(classement={"actif": False, "heure": 12}), "modules.classement.heure : "),
+    "nom de salon sans lettre": (lambda d: salon(d, "regles").update(nom="!!!"), "lettres ou des chiffres"),
+    "nom de salon ponctue": (lambda d: salon(d, "regles").update(nom="Règles !"), "« règles »"),
+    "nom de salon avec tirets": (lambda d: salon(d, "regles").update(nom="mes - règles"), "« mes-règles »"),
+    "specialite en double": (
+        lambda d: d["fonctions"].update(specialites=["attaque", "attaque"]), "fonctions.specialites[1] : "),
+    "webhook en double": (
+        lambda d: d["bot"].update(salons_webhooks=["reperage", "reperage"]), "bot.salons_webhooks[1] : "),
+    "webhook visible de tous": (lambda d: d["bot"].update(salons_webhooks=["regles"]), "bot.salons_webhooks[0] : "),
+    "invitation vers un salon cache": (lambda d: d["bot"].update(salon_invitation="conseil"), "bot.salon_invitation : "),
+    "fuseau de la machine": (lambda d: d.update(fuseau="localtime"), "fuseau : "),
+    "fuseau factice": (lambda d: d.update(fuseau="Factory"), "fuseau : "),
+    "titre d'alerte trop long": (lambda d: d["textes"].update(alerte_titre="a" * 201), "200 caractères"),
+    "lecture seule sur un vocal": (
+        lambda d: salon(d, "Salon vocal").update(lecture_seule=True), "salons[0].lecture_seule : "),
+    "liste vide": (lambda d: d.update(roles=[]), "roles : une liste non vide"),
 }
 
 
@@ -160,6 +200,32 @@ def test_couleur_sans_guillemets_est_expliquee():
     assert trouvees[0].startswith("roles[2].couleur : ") and "guillemets" in trouvees[0]
 
 
+def test_couleur_sans_guillemets_entre_accolades_est_expliquee_a_la_bonne_ligne():
+    # C'est la forme de l'exemple livré : le commentaire avale aussi l'accolade.
+    lignes = TEXTE.splitlines()
+    numero = next(i for i, l in enumerate(lignes, 1) if "cle: chef" in l)
+    trouvees = erreurs(TEXTE.replace('"#F1C40F"', "#F1C40F"))
+    assert len(trouvees) == 1
+    assert trouvees[0].startswith(f"ligne {numero} : ") and "guillemets" in trouvees[0]
+    assert "#F1C40F" in trouvees[0]
+
+
+def test_la_fusion_yaml_n_est_pas_prise_pour_un_doublon():
+    texte = TEXTE.replace(
+        '      - {nom: "discussion", type: texte, acces: [interne]}',
+        '      - &base {nom: "discussion", type: texte, acces: [interne]}\n'
+        '      - &autre {<<: *base, nom: "discussion-2"}\n'
+        '      - {<<: *autre, nom: "discussion-3"}')
+    noms = [s.nom for s in analyser(texte).categories[2].salons]
+    assert noms[1:4] == ["discussion", "discussion-2", "discussion-3"]
+
+
+@pytest.mark.parametrize("texte", ["a: !!bool oui", "a: !!timestamp zut", "a: !!map [x]", "[" * 3000,
+                                   "a: &a [*a]", "a: !!python/name:os.system x"], ids=lambda t: t[:25])
+def test_yaml_atypique_est_refuse_sans_trace_python(texte):
+    assert erreurs(texte)
+
+
 def test_heure_sans_guillemets_est_expliquee():
     trouvees = erreurs(TEXTE.replace('heure: "08:00"', "heure: 12:30"))
     assert len(trouvees) == 1
@@ -182,10 +248,22 @@ def test_contenu_inattendu_est_refuse_sans_trace_python(texte):
 
 
 FAUX_TOKEN = "A" * 24 + "." + "B" * 6 + "." + "C" * 30
-FAUX_WEBHOOK = "https://discord.com/api/webhooks/" + "1" * 18 + "/" + "D" * 40
+FAUX_TOKEN_LONG = "A" * 28 + "." + "B" * 6 + "." + "C" * 38
+FAUX_TOKEN_COURT = "A" * 23 + "." + "B" * 6 + "." + "C" * 27
+_FIN = "webhooks/" + "1" * 18 + "/" + "D" * 40
+FAUX_WEBHOOKS = [f"https://{hote}/api/{version}{_FIN}"
+                 for hote in ("discord.com", "discordapp.com", "ptb.discord.com") for version in ("", "v10/")]
 
 
-@pytest.mark.parametrize("secret", [FAUX_TOKEN, FAUX_WEBHOOK])
+FAUX_WEBHOOKS += [
+    "https:\\/\\/discord.com\\/api\\/" + _FIN.replace("/", "\\/"),  # copié d'un JSON
+    "https://discord.com:443//api/" + _FIN,
+    "https%3A%2F%2Fdiscord.com%2Fapi%2F" + _FIN.replace("/", "%2F"),
+    "1" * 18 + "/" + "D" * 68,
+]
+
+
+@pytest.mark.parametrize("secret", [FAUX_TOKEN, FAUX_TOKEN_COURT, FAUX_TOKEN_LONG, *FAUX_WEBHOOKS])
 @pytest.mark.parametrize("prefixe", ['secret: "', "# "])
 def test_un_secret_est_refuse_sans_etre_repete(secret, prefixe):
     trouvees = erreurs(TEXTE + prefixe + secret + ('"' if '"' in prefixe else "") + "\n")
@@ -254,3 +332,74 @@ def test_les_listes_facultatives_peuvent_etre_vides(donnees):
     donnees["bot"]["salons_webhooks"] = []
     donnees["modules"]["inactifs"]["alliances_protegees"] = []
     assert analyser(yaml.safe_dump(donnees)).fonctions.specialites == ()
+
+
+@pytest.mark.parametrize("section", ["textes", "modules"])
+def test_une_section_facultative_videe_compte_comme_absente(donnees, section):
+    # Commenter la seule ligne d'une section la laisse vide.
+    donnees[section] = None
+    analyser(yaml.safe_dump(donnees))
+
+
+def test_des_champs_facultatifs_vides_comptent_comme_absents(donnees):
+    donnees["fonctions"]["specialites"] = None
+    donnees["bot"]["salons_webhooks"] = None
+    salon(donnees, "regles").update(sujet="", guide=None, lecture_seule=None)
+    regles = analyser(yaml.safe_dump(donnees)).categories[0].salons[0]
+    assert (regles.sujet, regles.guide, regles.lecture_seule) == ("", None, False)
+
+
+def test_un_guide_de_2000_caracteres_marqueur_compris_est_accepte(donnees):
+    marqueur = len("\n\n-# [EXM:guide:regles]")
+    salon(donnees, "regles")["guide"] = "a" * (2000 - marqueur)
+    analyser(yaml.safe_dump(donnees))
+    salon(donnees, "regles")["guide"] += "a"
+    assert len(erreurs(yaml.safe_dump(donnees))) == 1
+
+
+def test_l_exemple_de_la_specification_est_valide():
+    spec = (EXEMPLE.parent.parent / "specs" / "SPEC.md").read_text(encoding="utf-8")
+    analyser(spec.split("```yaml\n")[1].split("```")[0])
+
+
+@pytest.mark.parametrize("texte", [
+    "Ne publiez jamais une adresse discord.com/api/webhooks/ ni un token.",
+    "_" * 30 + "." + "_" * 30 + "." + "_" * 30,
+    "documentation-de-l-alliance.serveur-interne.un-nom-de-domaine-tres-long",
+])
+def test_un_texte_legitime_n_est_pas_pris_pour_un_secret(donnees, texte):
+    salon(donnees, "regles")["guide"] = texte
+    analyser(yaml.safe_dump(donnees, width=1000))
+
+
+def test_un_token_coupe_sur_deux_lignes_est_reconnu(donnees):
+    coupe = FAUX_TOKEN[:30] + "\\\n      " + FAUX_TOKEN[30:]
+    trouvees = erreurs(TEXTE.replace('sujet: "Règles du serveur"', f'sujet: "{coupe}"'))
+    assert len(trouvees) == 1 and "token" in trouvees[0]
+
+
+INCONNU = "Zz9" * 14  # secret d'une forme que le kit ne connaît pas
+
+
+@pytest.mark.parametrize("modifier", [
+    lambda d: d.update({INCONNU: 1}),
+    lambda d: d["roles"][0].update(couleur=INCONNU),
+    lambda d: d["fonctions"].update(membre=INCONNU),
+    lambda d: d["bot"].update(salon_journal=INCONNU),
+    lambda d: d["bot"].update(salons_webhooks=[INCONNU]),
+    lambda d: salon(d, "regles").update(nom=INCONNU),
+    lambda d: [s.update(nom=INCONNU.lower()) for s in d["categories"][0]["salons"][:2]],
+])
+def test_une_longue_valeur_sans_espace_n_est_jamais_recopiee(donnees, modifier):
+    trouvees = erreurs_apres(donnees, modifier)
+    assert INCONNU.lower() not in "\n".join(trouvees).lower()
+
+
+def test_une_longue_cle_en_double_n_est_pas_recopiee():
+    assert INCONNU not in erreurs(f"{INCONNU}: 1\n{INCONNU}: 2\n")[0]
+
+
+def test_des_alias_imbriques_ne_produisent_pas_un_message_demesure(donnees):
+    bombe = "x: &a0 [z, z]\n" + "".join(f"x{i}: &a{i} [*a{i - 1}, *a{i - 1}]\n" for i in range(1, 40))
+    trouvees = erreurs(bombe + "roles:\n  - {cle: a, nom: A, couleur: *a39}\n")
+    assert sum(map(len, trouvees)) < 10_000

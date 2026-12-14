@@ -5,6 +5,7 @@ fichier est écrit par des personnes qui ne sont pas développeuses.
 """
 
 import re
+import unicodedata
 import zoneinfo
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +19,10 @@ MAX_NOM = 100
 MAX_SUJET = 1024
 MAX_MESSAGE = 2000
 MAX_SALONS_PAR_CATEGORIE = 50
+MAX_SALONS = 500  # catégories comprises
+MAX_ROLES = 250
+
+MAX_TITRE_ALERTE = 200  # laisse la place de la mention et de la description
 
 TEXTES_PAR_DEFAUT = {
     "alerte_titre": "ALERTE ROUGE",
@@ -38,13 +43,25 @@ MODULES = {
 MODULES_AVEC_COORDONNEES = ("inactifs", "operations")
 
 _SECRETS = re.compile(
-    r"[\w-]{23,}\.[\w-]{6,}\.[\w-]{27,}"          # token de bot
-    r"|discord(?:app)?\.com/api/(?:v\d+/)?webhooks/",
-    re.IGNORECASE,
+    r"(?<![\w-])[a-z0-9_-]{23,28}\.[a-z0-9_-]{6,7}\.[a-z0-9_-]{27,}(?![\w-])"  # token de bot
+    r"|webhooks(?:\\?/|%2F)+\d{17,20}"  # URL de webhook, même échappée ou encodée
+    r"|(?<!\d)\d{17,20}/[\w-]{60,}",  # identifiant et token de webhook sans l'adresse
+    re.IGNORECASE | re.ASCII,
 )
 _PONCTUATION_REFUSEE = re.compile(r"[!\"#$%&'()*+,./:;<=>?@\[\\\]^`{|}~]")
+_COULEUR_NUE = re.compile(r"couleur:\s+(#[0-9A-Fa-f]{6})\b")
 _GUILLEMETS = "Écrivez la valeur entre guillemets."
 _ABSENT = object()
+
+
+def _citer(valeur):
+    """Valeur à montrer dans une erreur. Un secret d'une forme inconnue ne doit pas y figurer."""
+    if not isinstance(valeur, (str, int, float)):
+        return "cette valeur"
+    texte = str(valeur)
+    if len(texte) > MAX_NOM or re.search(r"\S{32}", texte):
+        return "« valeur longue masquée »"
+    return f"« {texte} »"
 
 
 class ErreurConfiguration(Exception):
@@ -151,44 +168,87 @@ def charger(chemin: Path) -> Configuration:
 
 def analyser(texte: str) -> Configuration:
     _refuser_les_secrets(texte)
-    return _Validation().configuration(_lire_yaml(texte))
+    donnees = _lire_yaml(texte)
+    if any(_SECRETS.search(t) for t in _textes(donnees)):  # secret coupé sur deux lignes
+        raise ErreurConfiguration([f"Le fichier contient {_SECRET_TROUVE}"])
+    return _Validation().configuration(donnees)
+
+
+_SECRET_TROUVE = ("un token ou une URL de webhook. Retirez-le, "
+                  "puis révoquez-le dans Discord si le fichier a été partagé.")
 
 
 def _refuser_les_secrets(texte):
     # Recherche dans le texte brut : un secret en commentaire est aussi dangereux.
     erreurs = [
-        f"ligne {numero} : un token ou une URL de webhook est écrit dans le fichier. "
-        "Retirez-le, puis révoquez-le dans Discord si le fichier a été partagé."
+        f"ligne {numero} : cette ligne contient {_SECRET_TROUVE}"
         for numero, ligne in enumerate(texte.splitlines(), 1) if _SECRETS.search(ligne)
     ]
     if erreurs:
         raise ErreurConfiguration(erreurs)
 
 
-class _Chargeur(yaml.SafeLoader):
-    """SafeLoader qui refuse les clés en double, que PyYAML écrase sans prévenir."""
+def _textes(donnees):
+    """Tous les textes du document. Chaque nœud est vu une fois, même répété par des alias."""
+    pile, vus = [donnees], set()
+    while pile:
+        noeud = pile.pop()
+        if isinstance(noeud, str):
+            yield noeud
+        elif isinstance(noeud, (dict, list)) and id(noeud) not in vus:
+            vus.add(id(noeud))
+            pile.extend([*noeud, *noeud.values()] if isinstance(noeud, dict) else noeud)
 
-    def construct_mapping(self, node, deep=False):
-        vues = set()
-        for cle, _ in node.value:
+
+def _refuser_les_cles_en_double(racine):
+    # PyYAML garde la dernière sans prévenir. Contrôle fait avant la
+    # construction, qui développe les fusions « <<: ».
+    pile, vus = [racine], set()
+    while pile:
+        noeud = pile.pop()
+        if id(noeud) in vus or not isinstance(noeud, yaml.CollectionNode):
+            continue
+        vus.add(id(noeud))
+        if isinstance(noeud, yaml.SequenceNode):
+            pile.extend(noeud.value)
+            continue
+        cles = set()
+        for cle, valeur in noeud.value:
+            pile.extend((cle, valeur))
             if isinstance(cle, yaml.ScalarNode):
-                if cle.value in vues:
+                if cle.value in cles:
                     raise ErreurConfiguration([
-                        f"ligne {cle.start_mark.line + 1} : la clé « {cle.value} » est écrite deux fois."])
-                vues.add(cle.value)
-        return super().construct_mapping(node, deep)
+                        f"ligne {cle.start_mark.line + 1} : la clé {_citer(cle.value)} est écrite deux fois."])
+                cles.add(cle.value)
 
 
 def _lire_yaml(texte):
+    chargeur = None
     try:
-        return yaml.load(texte, Loader=_Chargeur)
+        chargeur = yaml.SafeLoader(texte)
+        racine = chargeur.get_single_node()
+        if racine is None:
+            return None
+        _refuser_les_cles_en_double(racine)
+        return chargeur.construct_document(racine)
+    except ErreurConfiguration:
+        raise
     except yaml.MarkedYAMLError as exc:
+        # « {couleur: #3498DB} » : le commentaire avale aussi l'accolade, et
+        # PyYAML signale une ligne qui n'a rien à voir.
+        nues = [(n, m[1]) for n, ligne in enumerate(texte.splitlines(), 1) if (m := _COULEUR_NUE.search(ligne))]
+        if nues:
+            raise ErreurConfiguration(
+                f"ligne {n} : écrivez la couleur entre guillemets : \"{couleur}\"." for n, couleur in nues) from None
         marque = exc.problem_mark or exc.context_mark
         debut = f"ligne {marque.line + 1} : " if marque else ""
         raise ErreurConfiguration([
             f"{debut}syntaxe YAML incorrecte. Vérifiez l'alignement, les guillemets et les crochets."]) from None
-    except (yaml.YAMLError, ValueError):
+    except Exception:  # PyYAML laisse échapper KeyError, TypeError, RecursionError…
         raise ErreurConfiguration(["Le fichier contient une valeur illisible. " + _GUILLEMETS]) from None
+    finally:
+        if chargeur:
+            chargeur.dispose()
 
 
 class _Validation:
@@ -208,7 +268,8 @@ class _Validation:
             return None
         for cle in valeur:
             if cle not in obligatoires and cle not in facultatives:
-                self.erreur(f"{prefixe}{cle}", "clé inconnue. Attendu : "
+                nom = cle if _citer(cle) == f"« {cle} »" else "(clé masquée)"
+                self.erreur(f"{prefixe}{nom}", "clé inconnue. Attendu : "
                             + ", ".join((*obligatoires, *facultatives)) + ".")
         for cle in obligatoires:
             if cle not in valeur:
@@ -216,7 +277,7 @@ class _Validation:
         return valeur
 
     def liste(self, valeur, chemin, vide_permise=False):
-        if valeur is _ABSENT or (vide_permise and valeur == []):
+        if valeur is _ABSENT or (vide_permise and (valeur is None or valeur == [])):
             return []
         if not isinstance(valeur, list) or not valeur:
             self.erreur(chemin, "une liste est attendue." if vide_permise else "une liste non vide est attendue.")
@@ -237,6 +298,19 @@ class _Validation:
             return None
         return valeur
 
+    def nom(self, valeur, chemin, maximum=MAX_NOM):
+        """Texte d'une ligne, sans espace au bord : il sert à retrouver l'objet sur Discord."""
+        valeur = self.texte(valeur, chemin, maximum)
+        if valeur is None:
+            return None
+        if any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in valeur):
+            self.erreur(chemin, "une seule ligne est attendue.")
+            return None
+        if valeur != valeur.strip():
+            self.erreur(chemin, "retirez l'espace au début ou à la fin.")
+            return None
+        return valeur
+
     def booleen(self, valeur, chemin):
         if not isinstance(valeur, bool):
             self.erreur(chemin, "true ou false est attendu, sans guillemets.")
@@ -245,12 +319,13 @@ class _Validation:
 
     def unique(self, valeur, chemin, vus):
         if valeur is not None and valeur in vus:
-            self.erreur(chemin, f"« {valeur} » est déjà utilisé.")
+            self.erreur(chemin, f"{_citer(valeur)} est déjà utilisé.")
         vus.add(valeur)
 
     # --- Sections -------------------------------------------------------------
 
     def configuration(self, donnees):
+        # Une section facultative vidée de ses lignes compte comme absente.
         donnees = self.section(
             donnees, "",
             ("alliance", "univers", "langue", "fuseau", "roles", "fonctions", "categories", "bot"),
@@ -264,8 +339,8 @@ class _Validation:
         categories = self.categories(donnees.get("categories", _ABSENT), fonctions, roles, tag)
         salons = {s.nom: s for c in categories for s in c.salons}
         bot = self.bot(donnees.get("bot", _ABSENT), salons, fonctions)
-        textes = self.textes(donnees.get("textes", {}))
-        modules = self.modules(donnees.get("modules", {}), salons, fonctions)
+        textes = self.textes(donnees.get("textes") or {})
+        modules = self.modules(donnees.get("modules") or {}, salons, fonctions)
         if self.erreurs:
             raise ErreurConfiguration(self.erreurs)
         return Configuration(nom, tag, univers, langue, fuseau, roles, fonctions,
@@ -274,7 +349,7 @@ class _Validation:
     def alliance(self, valeur):
         if valeur is _ABSENT or (valeur := self.section(valeur, "alliance", ("nom", "tag"))) is None:
             return None, None
-        nom = self.texte(valeur.get("nom", _ABSENT), "alliance.nom")
+        nom = self.nom(valeur.get("nom", _ABSENT), "alliance.nom")
         tag = self.texte(valeur.get("tag", _ABSENT), "alliance.tag")
         if tag and re.search(r"[\[\]:\s]", tag):
             self.erreur("alliance.tag", "sans crochet, deux-points ni espace. Exemple : \"EXM\".")
@@ -298,7 +373,10 @@ class _Validation:
     def fuseau(self, valeur):
         valeur = self.texte(valeur, "fuseau")
         if valeur:
+            # « localtime » ou « Factory » existent, mais dépendent de la machine.
             try:
+                if valeur != "UTC" and "/" not in valeur:
+                    raise ValueError
                 zoneinfo.ZoneInfo(valeur)
             except (zoneinfo.ZoneInfoNotFoundError, ValueError, OSError):
                 self.erreur("fuseau", "fuseau inconnu. Exemple : \"Europe/Paris\".")
@@ -306,13 +384,19 @@ class _Validation:
 
     def roles(self, valeur):
         roles, cles, noms = [], set(), set()
-        for i, brut in enumerate(self.liste(valeur, "roles")):
+        bruts = self.liste(valeur, "roles")
+        if len(bruts) > MAX_ROLES:
+            self.erreur("roles", f"{MAX_ROLES} rôles au plus.")
+        for i, brut in enumerate(bruts):
             chemin = f"roles[{i}]"
             brut = self.section(brut, chemin, ("cle", "nom", "couleur"))
             if brut is None:
                 continue
-            cle = self.texte(brut.get("cle", _ABSENT), f"{chemin}.cle")
-            nom = self.texte(brut.get("nom", _ABSENT), f"{chemin}.nom", MAX_NOM)
+            cle = self.nom(brut.get("cle", _ABSENT), f"{chemin}.cle")
+            nom = self.nom(brut.get("nom", _ABSENT), f"{chemin}.nom")
+            if nom and nom.lstrip("@").casefold() in (TOUS, "here"):
+                # Une recherche par nom trouverait le rôle de tous les membres.
+                self.erreur(f"{chemin}.nom", f"{_citer(nom)} est réservé par Discord.")
             if cle == TOUS:
                 self.erreur(f"{chemin}.cle", f"« {TOUS} » est réservé.")
             self.unique(cle, f"{chemin}.cle", cles)
@@ -326,7 +410,7 @@ class _Validation:
         if isinstance(valeur, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", valeur):
             return int(valeur[1:], 16)
         # Sans guillemets, « #3498DB » est un commentaire : la valeur est vide.
-        lu = "la valeur est vide" if valeur is None else f"« {valeur} » n'est pas une couleur"
+        lu = "la valeur est vide" if valeur is None else f"{_citer(valeur)} n'est pas une couleur"
         self.erreur(chemin, f"{lu}. Attendu : \"#3498DB\", entre guillemets.")
         return None
 
@@ -344,14 +428,18 @@ class _Validation:
             trouves[fonction] = cle
             if cle is not None and fonction in uniques:
                 self.unique(cle, chemin, vus)
+        if trouves["alerte"] is not None and trouves["alerte"] in (trouves["candidat"], trouves["invite"]):
+            self.erreur("fonctions.alerte", "ce rôle ne voit pas le salon d'alerte.")
         specialites = []
-        for i, brut in enumerate(self.liste(valeur.get("specialites", _ABSENT), "fonctions.specialites", vide_permise=True)):
+        for i, brut in enumerate(self.liste(valeur.get("specialites"), "fonctions.specialites", vide_permise=True)):
             chemin = f"fonctions.specialites[{i}]"
             cle = self.role_connu(brut, chemin, cles)
             if cle is None:
                 continue
             if cle in vus:
-                self.erreur(chemin, f"« {cle} » a déjà une autre fonction.")
+                self.erreur(chemin, f"{_citer(cle)} a déjà une autre fonction.")
+            if cle in specialites:
+                self.erreur(chemin, f"{_citer(cle)} est déjà dans la liste.")
             specialites.append(cle)
         if len(self.erreurs) > avant or None in trouves.values():
             return None
@@ -370,7 +458,7 @@ class _Validation:
         cle = self.texte(valeur, chemin)
         if cle is not None and cle not in cles:
             if cles:  # sinon l'erreur utile est déjà sur « roles »
-                self.erreur(chemin, f"le rôle « {cle} » n'existe pas dans « roles ».")
+                self.erreur(chemin, f"le rôle {_citer(cle)} n'existe pas dans « roles ».")
             return None
         return cle
 
@@ -381,7 +469,7 @@ class _Validation:
             brut = self.section(brut, chemin, ("nom", "salons"))
             if brut is None:
                 continue
-            nom = self.texte(brut.get("nom", _ABSENT), f"{chemin}.nom", MAX_NOM)
+            nom = self.nom(brut.get("nom", _ABSENT), f"{chemin}.nom")
             self.unique(nom, f"{chemin}.nom", noms)
             bruts = self.liste(brut.get("salons", _ABSENT), f"{chemin}.salons")
             if len(bruts) > MAX_SALONS_PAR_CATEGORIE:
@@ -389,13 +477,15 @@ class _Validation:
             salons = [self.salon(s, f"{chemin}.salons[{j}]", fonctions, roles, tag, noms_salons)
                       for j, s in enumerate(bruts)]
             categories.append(Categorie(nom, tuple(s for s in salons if s)))
+        if len(categories) + sum(len(c.salons) for c in categories) > MAX_SALONS:
+            self.erreur("categories", f"{MAX_SALONS} salons au plus sur un serveur, catégories comprises.")
         return tuple(categories)
 
     def salon(self, brut, chemin, fonctions, roles, tag, noms):
         brut = self.section(brut, chemin, ("nom", "type", "acces"), ("sujet", "lecture_seule", "guide"))
         if brut is None:
             return None
-        nom = self.texte(brut.get("nom", _ABSENT), f"{chemin}.nom", MAX_NOM)
+        nom = self.nom(brut.get("nom", _ABSENT), f"{chemin}.nom")
         self.unique(nom, f"{chemin}.nom", noms)
         type_ = brut.get("type", _ABSENT)
         if type_ is not _ABSENT and type_ not in ("texte", "vocal"):
@@ -406,19 +496,25 @@ class _Validation:
             for cle in ("sujet", "guide", "lecture_seule"):
                 if cle in brut:
                     self.erreur(f"{chemin}.{cle}", "réservé aux salons de type « texte ».")
-        sujet = self.texte(brut.get("sujet", _ABSENT), f"{chemin}.sujet", MAX_SUJET)
-        guide = self.texte(brut.get("guide", _ABSENT), f"{chemin}.guide")
+        sujet = self.texte(brut.get("sujet") or _ABSENT, f"{chemin}.sujet", MAX_SUJET)
+        guide = brut.get("guide")
+        guide = self.texte(_ABSENT if guide is None else guide, f"{chemin}.guide")
+        lecture_seule = brut.get("lecture_seule")
         if guide and nom and tag and len(texte_guide(tag, nom, guide)) > MAX_MESSAGE:
             self.erreur(f"{chemin}.guide", f"{MAX_MESSAGE} caractères au plus, marqueur du bot compris.")
         return Salon(nom, type_, sujet or "",
                      self.acces(brut.get("acces", _ABSENT), f"{chemin}.acces", fonctions, roles),
-                     self.booleen(brut.get("lecture_seule", False), f"{chemin}.lecture_seule"), guide)
+                     lecture_seule is not None and self.booleen(lecture_seule, f"{chemin}.lecture_seule"),
+                     guide)
 
     def nom_salon_texte(self, nom, chemin):
         # Discord réécrit ces noms ; une relance ne retrouverait plus le salon.
-        attendu = _PONCTUATION_REFUSEE.sub("", re.sub(r"\s+", "-", nom.strip().lower()))
-        if nom != attendu:
-            self.erreur(chemin, f"Discord transformerait ce nom. Écrivez « {attendu} ».")
+        attendu = _PONCTUATION_REFUSEE.sub("", re.sub(r"\s+", "-", nom.lower()))
+        attendu = re.sub(r"-{2,}", "-", attendu).strip("-")
+        if not attendu:
+            self.erreur(chemin, "utilisez des lettres ou des chiffres.")
+        elif nom != attendu:
+            self.erreur(chemin, f"Discord transformerait ce nom. Écrivez {_citer(attendu)}.")
 
     def acces(self, valeur, chemin, fonctions, roles):
         if valeur is _ABSENT:
@@ -447,9 +543,20 @@ class _Validation:
         journal = salons.get(trouves["salon_journal"])
         if journal and fonctions and not set(journal.roles_acces) <= set(fonctions.staff):
             self.erreur("bot.salon_journal", "ce salon doit être réservé à « staff ».")
+        invitation = salons.get(trouves["salon_invitation"])
+        if invitation and fonctions and not {TOUS, fonctions.candidat} & set(invitation.roles_acces):
+            self.erreur("bot.salon_invitation", "un arrivant ne verrait pas ce salon. "
+                        "Choisissez un salon ouvert à « tous » ou « candidat ».")
         self.reserve_aux_membres(trouves["salon_alerte"], "bot.salon_alerte", salons, fonctions)
-        bruts = self.liste(valeur.get("salons_webhooks", _ABSENT), "bot.salons_webhooks", vide_permise=True)
-        webhooks = [self.salon_texte(v, f"bot.salons_webhooks[{i}]", salons) for i, v in enumerate(bruts)]
+        bruts = self.liste(valeur.get("salons_webhooks"), "bot.salons_webhooks", vide_permise=True)
+        webhooks = []
+        for i, brut in enumerate(bruts):
+            chemin = f"bot.salons_webhooks[{i}]"
+            nom = self.salon_texte(brut, chemin, salons)
+            self.reserve_aux_membres(nom, chemin, salons, fonctions)
+            if nom and nom in webhooks:
+                self.erreur(chemin, f"{_citer(nom)} est déjà dans la liste.")
+            webhooks.append(nom)
         return Bot(**trouves, salons_webhooks=tuple(webhooks))
 
     def salon_texte(self, valeur, chemin, salons):
@@ -458,7 +565,7 @@ class _Validation:
             return None
         if nom not in salons:
             if salons:  # sinon l'erreur utile est déjà sur « categories »
-                self.erreur(chemin, f"le salon « {nom} » n'existe pas dans « categories ».")
+                self.erreur(chemin, f"le salon {_citer(nom)} n'existe pas dans « categories ».")
             return None
         if salons[nom].vocal:
             self.erreur(chemin, "un salon de type « texte » est attendu.")
@@ -473,7 +580,7 @@ class _Validation:
     def textes(self, valeur):
         valeur = self.section(valeur, "textes", (), tuple(TEXTES_PAR_DEFAUT)) or {}
         return TEXTES_PAR_DEFAUT | {
-            cle: self.texte(v, f"textes.{cle}", MAX_MESSAGE)
+            cle: self.texte(v, f"textes.{cle}", MAX_TITRE_ALERTE if cle == "alerte_titre" else MAX_MESSAGE)
             for cle, v in valeur.items() if cle in TEXTES_PAR_DEFAUT}
 
     def modules(self, valeur, salons, fonctions):
@@ -486,19 +593,19 @@ class _Validation:
         brut = self.section(brut, chemin, ("actif",), MODULES[nom])
         if brut is None:
             return {}
-        if not self.booleen(brut.get("actif", False), f"{chemin}.actif"):
-            return dict(brut)
-        if nom in ("classement", "operations") and "salon" not in brut:
+        # Un module inactif peut omettre ses réglages, mais pas en écrire de faux.
+        actif = self.booleen(brut.get("actif", False), f"{chemin}.actif")
+        if actif and nom in ("classement", "operations") and "salon" not in brut:
             self.erreur(f"{chemin}.salon", "champ obligatoire.")
         if "salon" in brut:
             salon = self.salon_texte(brut["salon"], f"{chemin}.salon", salons)
             if nom in MODULES_AVEC_COORDONNEES:
                 self.reserve_aux_membres(salon, f"{chemin}.salon", salons, fonctions)
-        if nom == "classement":
+        if nom == "classement" and (actif or "heure" in brut):
             heure = brut.get("heure")
             if not isinstance(heure, str) or not re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", heure):
                 self.erreur(f"{chemin}.heure", "attendu : \"08:00\", entre guillemets.")
         protegees = f"{chemin}.alliances_protegees"
-        for i, tag in enumerate(self.liste(brut.get("alliances_protegees", _ABSENT), protegees, vide_permise=True)):
+        for i, tag in enumerate(self.liste(brut.get("alliances_protegees"), protegees, vide_permise=True)):
             self.texte(tag, f"{protegees}[{i}]")
         return dict(brut)
