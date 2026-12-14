@@ -45,6 +45,11 @@ def test_un_token_contenant_un_espace_est_refuse_sans_etre_cite():
     assert "espace" in refus({"DISCORD_BOT_TOKEN": f"Bot {FAUX}"})
 
 
+def test_un_token_avec_un_caractere_imprevu_est_refuse():
+    # Sinon l'erreur viendrait de la connexion, avec le token sous la main.
+    assert "caractère" in refus({"DISCORD_BOT_TOKEN": f"{FAUX}é"})
+
+
 SERVEUR = "123456789012345678"
 
 

@@ -28,6 +28,8 @@ def lire_token(env: Mapping[str, str]) -> str:
         raise ErreurEnvironnement("Le token est vide.")
     if re.search(r"\s", token):
         raise ErreurEnvironnement("Le token contient un espace ou plusieurs lignes : ne gardez que le token.")
+    if not token.isascii() or not token.isprintable():
+        raise ErreurEnvironnement("Le token contient un caractère imprévu : copiez-le de nouveau depuis Discord.")
     return token
 
 
