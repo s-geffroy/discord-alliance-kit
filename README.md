@@ -37,7 +37,7 @@ le kit installe, le plan se calcule sur votre ordinateur, sans connexion.
 1. Ouvrez un terminal et installez le kit :
 
    ```bash
-   pip install git+https://github.com/s-geffroy/discord-alliance-kit
+   pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc1
    ```
 
 2. Telechargez

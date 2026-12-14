@@ -34,3 +34,6 @@ __pycache__/
 build/
 dist/
 .venv/
+
+# Secrets poses a la racine pendant un essai : token.txt, par exemple.
+token*

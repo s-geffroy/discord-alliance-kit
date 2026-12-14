@@ -5,7 +5,9 @@ Il ne conserve rien entre deux démarrages : tout est relu sur Discord.
 
 import asyncio
 import logging
+from collections import defaultdict
 
+import aiohttp
 import discord
 from discord import app_commands
 
@@ -15,10 +17,17 @@ from .permissions import NOMS_DISCORD, acces_bot_salon, droits_bot
 
 LONGUEUR_ALERTE = 1500
 DELAI_ALERTE = 60.0  # secondes, par membre
+DELAI_SPECIALITE = 5.0
+_MEMBRE_INCONNU = 10007
 _AUCUNE, _TOUTES = "*aucune", "*toutes"  # une clé de rôle ne commence jamais par « * »
 _PROTEGE = "Ce compte est protégé par la hiérarchie des rôles."
+_PANNES = (discord.HTTPException, aiohttp.ClientError, OSError)  # refus de Discord, ou réseau coupé
 _journal = logging.getLogger(__name__)
 _nom = discord.utils.escape_markdown
+
+
+def _motif(panne):
+    return f"HTTP {panne.status}" if isinstance(panne, discord.HTTPException) else "connexion coupée"
 
 
 def controler_droits(structure: Structure, config: Configuration) -> list[str]:
@@ -55,10 +64,13 @@ class Relais(discord.Client):
         self.pret = asyncio.Event()
         self.en_service = False
         self.structure: Structure | None = None
+        self.retire = asyncio.Event()  # le bot n'est plus sur le serveur
         self._rattrapage = asyncio.Lock()
-        self.tree = app_commands.CommandTree(self)
-        self.tree.error(self._erreur_de_commande)
+        self._verrous = defaultdict(asyncio.Lock)  # un changement de rôles à la fois par membre
         if permanent:
+            # Une session d'installation partage le token du bot : elle ne doit pas répondre à sa place.
+            self.tree = app_commands.CommandTree(self)
+            self.tree.error(self._erreur_de_commande)
             self._declarer_commandes()
 
     # --- démarrage ---------------------------------------------------------------
@@ -75,19 +87,32 @@ class Relais(discord.Client):
         if self.en_service:  # nouvelle session : des arrivées ont pu être manquées
             await self._rattraper()
 
+    async def on_resumed(self):
+        if self.en_service:
+            await self._rattraper()
+
+    async def on_guild_remove(self, serveur):
+        if serveur.id == self.serveur_id:
+            self.retire.set()
+
     async def _rattraper(self):
         async with self._rattrapage:
             recus = refuses = 0
             serveur = self.get_guild(self.serveur_id)
+            if serveur is None:
+                self.retire.set()
+                return
             async for membre in serveur.fetch_members(limit=None):
                 if (not membre.bot and membre.id != serveur.owner_id
                         and not membre.guild_permissions.administrator and not self._accredite(membre)):
-                    if await self._donner_role_candidat(membre) is None:
-                        recus += 1
-                    else:
+                    if await self._donner_role_candidat(membre):
                         refuses += 1
+                    else:
+                        recus += 1
             if recus or refuses:
-                await self._noter(f"Arrivées pendant l'arrêt du bot : {recus} rôle(s) donné(s), {refuses} échec(s).")
+                role = _nom(self.structure.roles[self.config.fonctions.candidat].name)
+                await self._noter(f"Membres trouvés sans rôle de l'alliance : {recus} placé(s) en « {role} », "
+                                  f"{refuses} échec(s).")
 
     # --- outils --------------------------------------------------------------------
 
@@ -101,8 +126,8 @@ class Relais(discord.Client):
     async def _noter(self, texte):
         try:
             await self.structure.salons[self.config.bot.salon_journal].send(texte[:2000])
-        except discord.HTTPException as exc:
-            _journal.warning("Journal non écrit (HTTP %s).", exc.status)
+        except _PANNES as exc:
+            _journal.warning("Journal non écrit (%s).", _motif(exc))
 
     async def _autorise(self, interaction, cles):
         if (not self.en_service or interaction.guild_id != self.serveur_id
@@ -124,18 +149,22 @@ class Relais(discord.Client):
     # --- arrivées et départs ---------------------------------------------------------
 
     async def _donner_role_candidat(self, membre):
-        """Rend le code HTTP du refus, ou None."""
+        """Rend la raison d'un échec, ou None."""
         try:
-            await membre.add_roles(self.structure.roles[self.config.fonctions.candidat],
-                                   reason="Arrivée sur le serveur")
-        except discord.HTTPException as exc:
-            return exc.status
+            async with self._verrous[membre.id]:
+                # Le staff a pu accepter ce membre depuis : on relit ses rôles.
+                membre = await membre.guild.fetch_member(membre.id)
+                if not self._accredite(membre):
+                    await membre.add_roles(self.structure.roles[self.config.fonctions.candidat],
+                                           reason="Membre sans rôle de l'alliance")
+        except _PANNES as exc:
+            return _motif(exc)
         return None
 
     async def on_member_join(self, membre):
         if self.en_service and membre.guild.id == self.serveur_id and not membre.bot:
             refus = await self._donner_role_candidat(membre)
-            suite = f" n'a pas reçu le rôle de candidat (HTTP {refus})" if refus else ""
+            suite = f" n'a pas reçu le rôle de candidat ({refus})" if refus else ""
             await self._noter(f"Arrivée : {_nom(str(membre))} ({membre.id}){suite}.")
 
     async def on_raw_member_remove(self, depart):
@@ -184,6 +213,7 @@ class Relais(discord.Client):
             app_commands.describe(profil="Votre style de jeu")(specialite)
             commandes.append(("specialite", specialite, "Choisir sa spécialité"))
         app_commands.describe(situation="Coordonnées, heure d'arrivée, attaquant")(alerte)
+        app_commands.checks.cooldown(1, DELAI_SPECIALITE, key=lambda i: i.user.id)(specialite)
         app_commands.checks.cooldown(1, DELAI_ALERTE, key=lambda i: i.user.id)(alerte)
         commandes.append(("alerte", alerte, "Demander une défense groupée"))
         for fonction, rappel, description in commandes:
@@ -195,20 +225,27 @@ class Relais(discord.Client):
         f, roles = self.config.fonctions, self.structure and self.structure.roles
         if not await self._autorise(interaction, f.staff):
             return
-        serveur, auteur = interaction.guild, interaction.user
-        if (joueur.bot or joueur.id == serveur.owner_id or joueur.guild_permissions.administrator
-                or self._a_un_role(joueur, f.staff) or joueur.top_role >= serveur.me.top_role
-                or (auteur.id != serveur.owner_id and joueur.top_role >= auteur.top_role)):
-            await self._repondre(interaction, _PROTEGE)
-            return
+        auteur = interaction.user
         await interaction.response.defer(ephemeral=True)
-        geres = {roles[c].id for c in (f.candidat, f.invite, f.membre, *f.specialites)}
-        gardes = [r for r in joueur.roles if not r.is_default() and r.id not in geres]
-        # Une seule requête : jamais d'instant sans accréditation ni avec deux.
-        await joueur.edit(roles=[*gardes, roles[cle]], reason=f"Accréditation par {auteur.id}")
+        async with self._verrous[joueur.id]:
+            # Rôles relus maintenant : ils ont pu changer depuis l'envoi de la commande.
+            joueur = await interaction.guild.fetch_member(joueur.id)
+            if self._est_protege(joueur, auteur):
+                await self._repondre(interaction, _PROTEGE)
+                return
+            geres = {roles[c].id for c in (f.candidat, f.invite, f.membre, *f.specialites)}
+            gardes = [r for r in joueur.roles if not r.is_default() and r.id not in geres]
+            # Une seule requête : jamais d'instant sans accréditation ni avec deux.
+            await joueur.edit(roles=[*gardes, roles[cle]], reason=f"Accréditation par {auteur.id}")
         await self._noter(f"Accréditation : {_nom(str(joueur))} ({joueur.id}) → {_nom(roles[cle].name)}, "
                           f"par {_nom(str(auteur))} ({auteur.id}).")
         await self._repondre(interaction, f"{_nom(joueur.display_name)} : {_nom(roles[cle].name)}")
+
+    def _est_protege(self, joueur, auteur):
+        serveur = joueur.guild
+        return (joueur.bot or joueur.id == serveur.owner_id or joueur.guild_permissions.administrator
+                or self._a_un_role(joueur, self.config.fonctions.staff) or joueur.top_role >= serveur.me.top_role
+                or (auteur.id != serveur.owner_id and joueur.top_role >= auteur.top_role))
 
     async def _inviter(self, interaction):
         if not await self._autorise(interaction, self.config.fonctions.staff):
@@ -230,38 +267,51 @@ class Relais(discord.Client):
                                               "choisissez vos spécialités vous-même, dans les réglages du serveur.")
             return
         await interaction.response.defer(ephemeral=True)
-        roles = self.structure.roles
-        geres = {roles[c].id for c in f.specialites}
-        gardes = [r for r in membre.roles if not r.is_default() and r.id not in geres]
-        voulus = [roles[c] for c in f.specialites if profil in (c, _TOUTES)]
-        await membre.edit(roles=[*gardes, *voulus], reason="Spécialité choisie par le membre")
+        motif = "Spécialité choisie par le membre"
+        async with self._verrous[membre.id]:
+            membre = await serveur.fetch_member(membre.id)
+            if not self._a_un_role(membre, f.interne):
+                await self._repondre(interaction, self.config.textes["refus_acces"])
+                return
+            # Rôle par rôle : réécrire la liste entière rendrait un rôle que le staff vient de retirer.
+            for cle in f.specialites:
+                role = self.structure.roles[cle]
+                voulu, present = profil in (cle, _TOUTES), membre.get_role(role.id) is not None
+                if voulu and not present:
+                    await membre.add_roles(role, reason=motif)
+                elif present and not voulu:
+                    await membre.remove_roles(role, reason=motif)
         await self._repondre(interaction, "Spécialité enregistrée.")
 
     async def _alerter(self, interaction, situation):
         if not await self._autorise(interaction, self.config.fonctions.interne):
             return
         await interaction.response.defer(ephemeral=True)
-        role, textes = self.structure.roles[self.config.fonctions.alerte], self.config.textes
+        auteur, role, textes = interaction.user, self.structure.roles[self.config.fonctions.alerte], self.config.textes
+        # Le compte, et non le surnom, que chacun peut changer. Seul le rôle est notifié.
         await self.structure.salons[self.config.bot.salon_alerte].send(
             f"🚨 **{textes['alerte_titre']}** {role.mention}\n"
-            f"Demandée par {_nom(interaction.user.display_name)}\n{situation}",
+            f"Demandée par {auteur.mention}\n{situation}",
             allowed_mentions=discord.AllowedMentions(everyone=False, users=False, roles=[role]))
+        await self._noter(f"Alerte envoyée par {_nom(str(auteur))} ({auteur.id}).")
         await self._repondre(interaction, textes["alerte_envoyee"])
 
     async def _erreur_de_commande(self, interaction, erreur):
         origine = getattr(erreur, "original", erreur)
         if isinstance(erreur, app_commands.CommandOnCooldown):
             texte = f"Attendez encore {int(erreur.retry_after) + 1} seconde(s) avant de relancer cette commande."
-        elif isinstance(erreur, app_commands.TransformerError):
+        elif (isinstance(erreur, app_commands.TransformerError)
+              or isinstance(origine, discord.NotFound) and origine.code == _MEMBRE_INCONNU):
             texte = "Cette personne n'est plus sur le serveur."
         elif isinstance(origine, discord.Forbidden):
             texte = "Discord refuse : le bot n'a pas la permission nécessaire, ou son rôle est trop bas."
         elif isinstance(origine, discord.NotFound):
-            texte = "Un salon, un rôle ou un membre a disparu. Le staff peut relancer --installer."
+            texte = ("Un salon ou un rôle de l'alliance a disparu. Le responsable du bot doit relancer --installer, "
+                     "puis redémarrer le bot.")
         else:
             texte = "Commande non exécutée. Consultez les messages du bot."
             _journal.error("Commande en erreur : %s", type(origine).__name__)
         try:
             await self._repondre(interaction, texte)
-        except discord.HTTPException as exc:
-            _journal.warning("Réponse non envoyée (HTTP %s).", exc.status)
+        except _PANNES as exc:
+            _journal.warning("Réponse non envoyée (%s).", _motif(exc))

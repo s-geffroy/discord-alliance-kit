@@ -11,7 +11,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 dynamic = ["version"]
 dependencies = [
-  "discord.py>=2.6,<3",
+  "discord.py>=2.7,<3",
   "PyYAML>=6.0.2,<7",
   "tzdata; platform_system == 'Windows'",
 ]

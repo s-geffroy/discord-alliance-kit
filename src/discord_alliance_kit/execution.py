@@ -39,7 +39,9 @@ async def executer(config: Configuration, mode: Mode, serveur_id: int, token: st
         except NotImplementedError:  # Windows : Ctrl+C lève KeyboardInterrupt
             pass
     connexion = asyncio.create_task(client.start(token))
-    travail = asyncio.create_task(_travailler(client, config, mode, options, confirmer, afficher))
+    debut_ecriture = asyncio.Event()
+    travail = asyncio.create_task(
+        _travailler(client, config, mode, options, confirmer, afficher, debut_ecriture))
     demande = asyncio.create_task(arret.wait())
     taches = [travail, demande, connexion]
     if battement:
@@ -58,6 +60,8 @@ async def executer(config: Configuration, mode: Mode, serveur_id: int, token: st
         _rendre(travail)
     elif demande in finies:
         if mode.installation and not client.en_service:
+            if not debut_ecriture.is_set():
+                raise ErreurExecution("Arrêt demandé : rien n'a été modifié.")
             raise ErreurExecution("Arrêt demandé avant la fin. Ce qui est déjà créé est conservé : relancez "
                                   "pour continuer.")
     else:
@@ -87,7 +91,7 @@ def _rendre(tache, connexion=None):
     raise ErreurExecution(texte) from None
 
 
-async def _travailler(client, config, mode, options, confirmer, afficher):
+async def _travailler(client, config, mode, options, confirmer, afficher, debut_ecriture):
     await client.pret.wait()
     serveur = client.get_guild(client.serveur_id)
     if serveur is None:
@@ -105,6 +109,7 @@ async def _travailler(client, config, mode, options, confirmer, afficher):
         if not await confirmer():
             afficher("Installation annulée : rien n'a été modifié.")
             return
+        debut_ecriture.set()
         structure = await installer(controle, afficher)
     else:
         structure = await lire_structure(serveur, config)
@@ -113,7 +118,8 @@ async def _travailler(client, config, mode, options, confirmer, afficher):
     if mode.permanent:
         await client.mettre_en_service(structure)
         afficher("Bot en ligne. Ctrl+C pour l'arrêter.")
-        await asyncio.Event().wait()
+        await client.retire.wait()
+        raise ErreurExecution("Le bot a été retiré du serveur.")
 
 
 async def _battre(client, fichier):

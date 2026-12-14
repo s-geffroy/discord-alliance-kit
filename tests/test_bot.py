@@ -1,6 +1,7 @@
 import asyncio
 import dataclasses
 
+import aiohttp
 import pytest
 
 from conftest import EXEMPLE
@@ -129,11 +130,13 @@ def test_specialites_proposees(faux):
 
 def test_specialites_choisies(faux):
     async def scenario(bot):
+        quand = [0]
         options = {c["name"]: c["value"] for c in next(
             c for c in faux.commandes if c["name"] == "specialite")["options"][0]["choices"]}
         for choix, attendu in [("Équipe attaque", {"Équipe attaque"}), ("Équipe économie", {"Équipe économie"}),
                                ("Toutes", {"Équipe attaque", "Équipe économie"}), ("Aucune", set())]:
-            assert len(await faux.commander("specialite", JOUEUR, profil=options[choix])) == 1
+            quand.append(quand[-1] + 10)
+            assert len(await faux.commander("specialite", JOUEUR, quand=quand[-1], profil=options[choix])) == 1
             assert roles(faux, JOUEUR) == {"Joueur"} | attendu
         assert await faux.commander("specialite", VISITEUR, profil=options["Toutes"]) == [
             CONFIG.textes["refus_acces"]]
@@ -154,7 +157,9 @@ def test_alerte_ne_mentionne_que_le_role_prevu(faux):
     (message,) = faux.messages[faux.salon("defense")]
     attaque = faux.role("Équipe attaque")
     assert f"<@&{attaque}>" in message["content"] and texte in message["content"]
-    assert CONFIG.textes["alerte_titre"] in message["content"] and "joueur" in message["content"]
+    assert CONFIG.textes["alerte_titre"] in message["content"]
+    assert f"<@{JOUEUR}>" in message["content"]  # compte réel : un surnom se change
+    assert str(JOUEUR) in journal(faux)[-1] and "lerte" in journal(faux)[-1]
     mentions = message["allowed_mentions"]
     assert mentions["parse"] == [] and [int(r) for r in mentions["roles"]] == [attaque]
     assert not mentions.get("users")
@@ -190,7 +195,7 @@ def test_un_salon_supprime_pendant_la_marche_donne_une_reponse_et_le_bot_continu
     async def scenario(bot):
         del faux.salons[faux.salon("defense")]
         (reponse,) = await faux.commander("alerte", JOUEUR, situation="x")
-        assert "--installer" in reponse
+        assert "--installer" in reponse and "redémarrer" in reponse
         assert len(await faux.commander("invitation", ADJOINT)) == 1
     avec_bot(faux, scenario)
 
@@ -332,3 +337,110 @@ def test_seules_les_intentions_necessaires_sont_demandees():
     intentions = Relais(CONFIG, SERVEUR).intents
     assert {nom for nom, actif in intentions if actif} == {"guilds", "members"}
     assert {nom for nom, actif in Relais(CONFIG, SERVEUR, permanent=False).intents if actif} == {"guilds"}
+
+
+# --- courses et pannes --------------------------------------------------------------
+
+def test_specialite_ne_rend_pas_un_role_retire_entre_temps(faux):
+    async def retirer():
+        faux.membres[JOUEUR]["roles"] = []
+
+    async def scenario(bot):
+        faux.avant = {("PUT", "/roles/"): retirer}
+        await faux.commander("specialite", JOUEUR, profil="attaque")
+    avec_bot(faux, scenario)
+    assert "Joueur" not in roles(faux, JOUEUR)
+
+
+def test_specialite_relit_le_membre_avant_d_agir(faux):
+    async def retirer():
+        faux.membres[JOUEUR]["roles"] = []
+
+    async def scenario(bot):
+        faux.avant = {("GET", "/members/13"): retirer}
+        assert await faux.commander("specialite", JOUEUR, profil="attaque") == [CONFIG.textes["refus_acces"]]
+    avec_bot(faux, scenario)
+    assert roles(faux, JOUEUR) == set()
+
+
+def test_specialite_est_limitee(faux):
+    async def scenario(bot):
+        await faux.commander("specialite", JOUEUR, profil="attaque")
+        (reponse,) = await faux.commander("specialite", JOUEUR, profil="economie", quand=1)
+        assert "seconde" in reponse
+    avec_bot(faux, scenario)
+
+
+def test_une_promotion_entre_temps_protege_le_joueur(faux):
+    async def promouvoir():
+        faux.membres[JOUEUR]["roles"] = [str(faux.role("Adjoint"))]
+
+    async def scenario(bot):
+        faux.avant = {("GET", "/members/13"): promouvoir}
+        assert await faux.commander("candidat", CHEF, JOUEUR) == [PROTEGE]
+    avec_bot(faux, scenario)
+    assert roles(faux, JOUEUR) == {"Adjoint"}
+
+
+def test_un_membre_accepte_pendant_le_rattrapage_ne_redevient_pas_candidat(faux):
+    faux.ajouter_membre(50, "accepte")
+
+    async def accepter():
+        faux.membres[50]["roles"] = [str(faux.role("Joueur"))]
+    faux.avant = {("GET", "/members/50"): accepter}
+    avec_bot(faux, lambda bot: asyncio.sleep(0))
+    assert roles(faux, 50) == {"Joueur"}
+
+
+async def _couper():
+    raise aiohttp.ClientConnectionError
+
+
+def test_une_coupure_pendant_l_ecriture_du_journal_ne_fait_pas_mentir_la_commande(faux):
+    async def scenario(bot):
+        faux.avant = {("POST", "/messages"): _couper}
+        (reponse,) = await faux.commander("membre", ADJOINT, VISITEUR)
+        assert "Joueur" in reponse
+    avec_bot(faux, scenario)
+
+
+def test_une_arrivee_pendant_une_coupure_est_notee_et_rattrapee_a_la_reprise(faux):
+    async def scenario(bot):
+        faux.avant = {("PUT", "/roles/"): _couper}
+        await arriver(faux, bot, 50)
+        assert "n'a pas reçu" in journal(faux)[-1] and roles(faux, 50) == set()
+        await bot.on_resumed()
+        assert roles(faux, 50) == {"Nouveau"}
+    avec_bot(faux, scenario)
+
+
+def test_le_bot_signale_son_retrait_du_serveur(faux):
+    async def scenario(bot):
+        assert not bot.retire.is_set()
+        bot._connection.parse_guild_delete({"id": str(SERVEUR)})
+        await faux.calme()
+        assert bot.retire.is_set()
+        await bot.on_ready()  # ne plante pas sans serveur
+    avec_bot(faux, scenario)
+
+
+def test_une_session_d_installation_ne_repond_pas_aux_commandes(faux):
+    """Elle partage le token du bot permanent, qui doit seul répondre."""
+    async def scenario():
+        await faux.connecter(Relais(CONFIG, SERVEUR, permanent=False))
+        return await faux.commander("alerte", JOUEUR, situation="x")
+    assert asyncio.run(scenario()) == []
+
+
+def test_le_bot_peut_rester_sous_le_staff(faux):
+    """Conseil de la page Sécurité : un token volé ne permet alors pas de se donner un rôle du staff."""
+    ordre = ["Nouveau", "Visiteur", "Joueur", "Équipe économie", "Équipe attaque", "Kit", "Adjoint", "Chef"]
+    for position, nom in enumerate(ordre, 1):
+        faux.roles[faux.role(nom)]["position"] = position
+
+    async def scenario(bot):
+        assert controler_droits(bot.structure, CONFIG) == []
+        assert "Joueur" in (await faux.commander("membre", ADJOINT, VISITEUR))[0]
+        assert "discord.gg" in (await faux.commander("invitation", ADJOINT))[0]
+        assert await faux.commander("alerte", JOUEUR, situation="x") == [CONFIG.textes["alerte_envoyee"]]
+    avec_bot(faux, scenario)

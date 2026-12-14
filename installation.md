@@ -15,11 +15,25 @@ résultat sans rien risquer sur celui de votre alliance.
 
 ## 1. Installer le kit
 
-Dans un terminal :
+Dans un terminal, créez un dossier de travail et un environnement Python pour le kit.
+
+Sous Linux et macOS :
 
 ```bash
-pip install git+https://github.com/s-geffroy/discord-alliance-kit
+python3 -m venv kit
+source kit/bin/activate
+pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc1
 ```
+
+Sous Windows, dans PowerShell :
+
+```powershell
+py -m venv kit
+kit\Scripts\Activate.ps1
+pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc1
+```
+
+Dans un nouveau terminal, relancez la ligne « activate » avant d'utiliser le kit.
 
 ## 2. Décrire votre alliance
 
@@ -39,8 +53,11 @@ discord-alliance-kit --config mon-alliance.yaml --plan
 2. Dans **General Information**, copiez l'**Application ID**.
 3. Dans **Bot**, activez **Server Members Intent** et enregistrez. Sans elle, le bot ne voit pas les
    arrivées.
-4. Dans **Bot**, cliquez sur **Reset Token**. Enregistrez le token, seul, dans un fichier
-   `token.txt`. Ce token donne le contrôle du bot : voyez la page
+4. Dans **Installation**, choisissez **None** pour le lien d'installation, puis désactivez **Public Bot**
+   dans **Bot**. Vous serez ainsi la seule personne à pouvoir inviter ce bot.
+5. Dans **Bot**, cliquez sur **Reset Token**. Enregistrez le token, seul, dans un fichier `token.txt` de
+   votre dossier de travail, hors de tout dépôt Git et de tout dossier partagé. Sous Linux et macOS,
+   protégez-le avec `chmod 600 token.txt`. Ce token donne le contrôle du bot : voyez la page
    [Sécurité]({{ '/securite/' | relative_url }}).
 
 ## 4. Inviter le bot
@@ -82,8 +99,19 @@ Avant cela, il n'a rien modifié.
 
 À la fin, il affiche une invitation valable 24 heures pour une personne.
 
-**Rien n'est supprimé.** Les rôles, salons et messages étrangers au kit restent en place. Si
-l'installation s'interrompt, relancez la même commande : elle reprend sans créer de doublon.
+### Si votre serveur sert déjà
+
+Lisez les lignes « Attention » avant de taper `INSTALLER`.
+
+- **Un rôle qui porte le même nom qu'un rôle du fichier est repris**, avec ses porteurs. Ses droits sont
+  remplacés. Vérifiez qui porte déjà un rôle du staff.
+- **Chaque membre sans rôle de l'alliance devient candidat** au premier démarrage du bot. Donnez d'abord
+  leur rôle à vos membres actuels, entre l'installation et le démarrage du bot.
+
+### Si l'installation s'interrompt
+
+**Rien n'est supprimé.** Les rôles, salons et messages étrangers au kit restent en place. Relancez
+la même commande : elle reprend sans créer de doublon.
 
 ## 6. Garder le bot en ligne
 
@@ -93,6 +121,8 @@ discord-alliance-kit --config mon-alliance.yaml --guild-id IDENTIFIANT_DU_SERVEU
 
 Le bot répond aux commandes, donne le rôle de candidat aux arrivants et tient le journal, tant que
 cette commande tourne. Il rattrape au démarrage les arrivées qu'il a manquées.
+
+Pour un service permanent, préférez `--bot-only` à `--run`, qui réinstalle à chaque démarrage.
 
 | Commande | Qui | Effet |
 |---|---|---|
@@ -116,7 +146,7 @@ Changer le statut d'un joueur lui retire ses spécialités ; ses autres rôles s
 | `--guild-id ID` | serveur cible, ou variable `DISCORD_GUILD_ID` |
 | `--yes` | installer sans confirmation ; obligatoire sans terminal |
 | `--icon IMAGE` | changer l'icône du serveur (PNG ou JPEG) |
-| `--webhooks` | créer les webhooks prévus et afficher leurs adresses secrètes |
+| `--webhooks` | avec `--installer` : créer les webhooks prévus et afficher leurs adresses secrètes ; avec `--lien-bot` : demander la permission nécessaire |
 | `--battement FICHIER` | toucher ce fichier toutes les 30 secondes tant que Discord répond |
 
 Codes de sortie : `0` réussite, `1` échec sur Discord, `2` configuration ou commande refusée.
@@ -128,7 +158,7 @@ Changez le fichier, vérifiez-le avec `--plan`, puis relancez `--installer`. À 
 - renommer un rôle ou un salon dans le fichier en crée un **nouveau** ; l'ancien reste. Renommez-le
   d'abord dans Discord, à l'identique, puis dans le fichier ;
 - les accès des salons du kit reviennent à ceux du fichier. Le kit vous prévient avant de le faire ;
-- après un changement, relancez aussi le bot permanent.
+- après chaque installation, **redémarrez le bot permanent** pour qu'il relise le serveur.
 
 ## En cas de problème
 

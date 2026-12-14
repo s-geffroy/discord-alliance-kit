@@ -56,6 +56,8 @@ class FauxDiscord:
         self.ecritures = []  # (méthode, chemin, corps)
         self.reponses = []  # textes des réponses aux commandes
         self.panne_apres = None
+        self.avant = {}  # (méthode, fin de chemin) -> coroutine jouée une fois avant la requête
+        self.reecrire_nom = lambda nom: nom
         self.client = None
 
     # --- préparation -------------------------------------------------------
@@ -202,6 +204,10 @@ class FauxDiscord:
                 break
         else:
             raise AssertionError(f"requête imprévue : {route.method} {chemin}")
+        for cle, action in list(self.avant.items()):
+            if cle[0] == route.method and re.search(cle[1], chemin):
+                del self.avant[cle]
+                await action()
         resultat = fonction(self, *(int(g) if g.isdigit() else g for g in trouve.groups()), json or params or {})
         if route.method != "GET":
             self.ecritures.append((route.method, chemin, json))
@@ -220,8 +226,9 @@ class FauxDiscord:
         self._exiger_possede(int(corps.get("permissions", 0)), "droit de rôle non possédé")
         if len(self.roles) >= 250:
             raise _refus(400, 30005, "Maximum number of guild roles reached (250)")
-        ident = self.ajouter_role(corps["name"], 1)
-        self._changer_role(ident, corps)
+        nom = self.reecrire_nom(corps["name"])
+        ident = self.ajouter_role(nom, 1)
+        self._changer_role(ident, {**corps, "name": nom})
         self._evenement("guild_role_create", {"role": self.roles[ident]})
         self._diffuser_roles()
         return dict(self.roles[ident])
@@ -278,7 +285,7 @@ class FauxDiscord:
     def creer_salon(self, _, corps):
         self._exiger("manage_channels")
         self._verifier_acces(corps.get("permission_overwrites", []))
-        ident = self.ajouter_salon(corps["name"], corps["type"], corps.get("parent_id"), sujet=corps.get("topic"))
+        ident = self.ajouter_salon(self.reecrire_nom(corps["name"]), corps["type"], corps.get("parent_id"), sujet=corps.get("topic"))
         self.salons[ident]["permission_overwrites"] = corps.get("permission_overwrites", [])
         if self._droits(ident) & VOIR:
             self._evenement("channel_create", self.salons[ident])
@@ -396,6 +403,14 @@ class FauxDiscord:
         self._evenement("guild_member_update", self.membres[ident])
         return dict(self.membres[ident])
 
+    def lire_membre(self, _, ident, __):
+        if ident not in self.membres:
+            raise _refus(404, 10007, "Unknown Member")
+        return dict(self.membres[ident])
+
+    def retirer_role(self, _, ident, role, __):
+        self._changer_membre(ident, [int(r) for r in self.lire_membre(None, ident, None)["roles"] if int(r) != role])
+
     def modifier_membre(self, _, ident, corps):
         return self._changer_membre(ident, [int(r) for r in corps["roles"]])
 
@@ -504,6 +519,8 @@ _ROUTES = [
     ("GET", f"{_S}/webhooks", _F.lire_webhooks),
     ("POST", f"{_S}/webhooks", _F.creer_webhook),
     ("GET", f"{_G}/members", _F.lire_membres),
+    ("GET", rf"{_G}/members/(\d+)", _F.lire_membre),
+    ("DELETE", rf"{_G}/members/(\d+)/roles/(\d+)", _F.retirer_role),
     ("PATCH", rf"{_G}/members/(\d+)", _F.modifier_membre),
     ("PUT", rf"{_G}/members/(\d+)/roles/(\d+)", _F.donner_role),
     ("PUT", rf"/applications/(\d+)/guilds/(\d+)/commands", _F.enregistrer_commandes),

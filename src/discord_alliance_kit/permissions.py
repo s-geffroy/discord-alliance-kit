@@ -22,6 +22,11 @@ DROITS_RETIRES_A_TOUS = (
 
 # Noms des permissions dans l'interface française de Discord.
 NOMS_DISCORD = {
+    "administrator": "Administrateur",
+    "ban_members": "Bannir des membres",
+    "manage_nicknames": "Gérer les pseudos",
+    "manage_threads": "Gérer les fils",
+    "moderate_members": "Exclure temporairement des membres",
     "add_reactions": "Ajouter des réactions",
     "attach_files": "Joindre des fichiers",
     "connect": "Se connecter",

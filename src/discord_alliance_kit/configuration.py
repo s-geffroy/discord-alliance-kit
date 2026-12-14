@@ -349,6 +349,11 @@ class _Validation:
         textes = self.textes(donnees.get("textes") or {})
         modules = self.modules(donnees.get("modules") or {}, salons, fonctions)
         commandes = self.commandes(donnees.get("commandes") or {})
+        if fonctions and roles:
+            # Discord refuse deux choix du même nom dans une commande.
+            libelles = {r.nom for r in roles if r.cle in fonctions.specialites}
+            for cle in ("specialite_aucune", "specialite_toutes"):
+                self.unique(textes.get(cle), f"textes.{cle}", libelles)
         if self.erreurs:
             raise ErreurConfiguration(self.erreurs)
         return Configuration(nom, tag, univers, langue, fuseau, roles, fonctions,

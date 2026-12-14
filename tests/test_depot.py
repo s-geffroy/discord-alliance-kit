@@ -34,7 +34,9 @@ def test_les_fichiers_de_travail_locaux_sont_ignores_par_git_et_par_docker():
 
 def test_les_fichiers_prives_probables_sont_ignores_par_git():
     lignes = (RACINE / ".gitignore").read_text(encoding="utf-8").splitlines()
-    assert {".env*", "*.env", ".reference*", "/state/", "/*alliance*.yaml"} <= set(lignes)
+    assert {".env*", "*.env", ".reference*", "/state/", "/*alliance*.yaml", "token*"} <= set(lignes)
+    assert "token*" in (RACINE / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "token*" in exclusions()
 
 
 def test_chaque_agent_ou_skill_repris_d_un_tiers_a_sa_licence():

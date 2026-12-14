@@ -5,6 +5,7 @@
 et une installation interrompue reprend où elle en était. Rien n'est supprimé.
 """
 
+import datetime
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -132,7 +133,7 @@ def _acces_salon(c: Controle, salon):
 
 
 def _noms(droits):
-    return ", ".join(f"« {NOMS_DISCORD[d]} »" for d in sorted(droits, key=NOMS_DISCORD.get))
+    return ", ".join(f"« {nom} »" for nom in sorted(NOMS_DISCORD.get(d, d) for d in droits))
 
 
 # --- contrôles -----------------------------------------------------------------
@@ -153,7 +154,7 @@ async def controler(serveur: discord.Guild, config: Configuration, options: Opti
             raise ErreurInstallation(
                 f"Il manque des permissions au rôle « {structure.role_bot.name} » du bot : {_noms(manquants)}. "
                 "Cochez-les dans Paramètres du serveur > Rôles, ou réinvitez le bot avec l'adresse "
-                "donnée par --lien-bot.")
+                f"donnée par --lien-bot{' avec --webhooks' if options.webhooks else ''}.")
     sommet = max(r for r in roles if r.id in portes)
     for role in structure.roles.values():
         if role.managed:
@@ -176,7 +177,12 @@ async def controler(serveur: discord.Guild, config: Configuration, options: Opti
                 f"{combien}. Le kit risquerait d'y créer un doublon. Donnez au rôle « {structure.role_bot.name} » "
                 "la permission « Voir le salon » sur chacun, le temps de l'installation, puis relancez.")
         avertir(f"{combien} : le kit n'y touche pas.")
+    _controler_roles_existants(controle, avertir)
     _signaler_les_ecarts(controle, salons, avertir)
+    if config.fonctions.candidat not in structure.roles and (serveur.member_count or 0) > 2:
+        nom = next(r.nom for r in config.roles if r.cle == config.fonctions.candidat)
+        avertir(f"Au démarrage du bot permanent, chaque membre sans rôle de l'alliance recevra « {nom} ». "
+                "Donnez d'abord leur rôle à vos membres actuels.")
     direction = structure.roles.get(config.fonctions.direction)
     if not administrateur and not (direction and direction.permissions.administrator):
         nom = next(r.nom for r in config.roles if r.cle == config.fonctions.direction)
@@ -202,6 +208,39 @@ def _controler_limites(config, structure, roles, serveur, salons):
                                      "salons, la limite de Discord.")
 
 
+def _controler_roles_existants(c: Controle, avertir):
+    """Un rôle du même nom est repris par le kit, avec ses porteurs."""
+    f, adoption = c.config.fonctions, not c.structure.categories
+    for cle, role in c.structure.roles.items():
+        actuels = {nom for nom, actif in role.permissions if actif}
+        voulus = droits_role(c.config, cle, c.administrateur)
+        if "administrator" in actuels and cle == f.direction:
+            continue
+        if "administrator" in actuels and not c.administrateur:
+            raise ErreurInstallation(
+                f"Le rôle « {role.name} » a la permission « Administrateur », que le bot ne peut pas modifier. "
+                "Décochez-la dans Paramètres du serveur > Rôles, ou renommez ce rôle, puis relancez.")
+        retires, ajoutes = actuels - voulus, voulus - actuels
+        details = [f"{verbe} : {_noms(droits)}" for verbe, droits in (("retirés", retires), ("ajoutés", ajoutes))
+                   if droits]
+        if details:
+            avertir(f"Les droits du rôle existant « {role.name} » seront remplacés ({' ; '.join(details)}).")
+        if cle in f.interne and (adoption or ajoutes):
+            acces = "du staff" if cle in f.staff else "de l'alliance"
+            avertir(f"Le rôle « {role.name} » existe déjà : tous ses porteurs actuels auront les accès {acces}. "
+                    "Vérifiez la liste dans Paramètres du serveur > Rôles.")
+
+
+def _exiger_la_gestion(c: Controle, salon, nature):
+    droits = salon.permissions_for(c.serveur.me)
+    manquants = {d for d in ("manage_channels", "manage_roles") if not getattr(droits, d)}
+    if manquants:
+        raise ErreurInstallation(
+            f"Le bot ne peut pas modifier {nature} « {salon.name} » : il lui manque {_noms(manquants)} à cet endroit. "
+            f"Dans ses permissions, autorisez au rôle « {c.structure.role_bot.name} » « Voir le salon », "
+            "« Se connecter » s'il est vocal, et retirez tout refus, puis relancez.")
+
+
 def _signaler_les_ecarts(c: Controle, salons, avertir):
     s = c.structure
     du_kit = {salon.id for salon in s.salons.values()}
@@ -209,6 +248,7 @@ def _signaler_les_ecarts(c: Controle, salons, avertir):
     for categorie in c.config.categories:
         trouvee = s.categories.get(categorie.nom)
         if trouvee and not (complets and _paires(trouvee.overwrites) == _paires(_acces_categorie(c, categorie))):
+            _exiger_la_gestion(c, trouvee, "la catégorie")
             for salon in salons:
                 if (salon.category_id == trouvee.id and salon.id not in du_kit
                         and _paires(salon.overwrites) == _paires(trouvee.overwrites)):
@@ -221,6 +261,7 @@ def _signaler_les_ecarts(c: Controle, salons, avertir):
                     avertir(f"Un salon « {salon.nom} » existe hors de la catégorie « {categorie.nom} ». "
                             "Il reste tel quel, et le kit en crée un autre.")
             elif not (complets and _paires(existant.overwrites) == _paires(_acces_salon(c, salon))):
+                _exiger_la_gestion(c, existant, "le salon")
                 avertir(f"Les accès du salon « {salon.nom} » seront remplacés par ceux de la configuration.")
 
 
@@ -274,6 +315,7 @@ async def _regler_roles(c):
         existant = roles.get(role.cle)
         if existant is None:
             roles[role.cle] = await serveur.create_role(name=role.nom, **voulu, reason=MOTIF)
+            _verifier_nom(roles[role.cle], role.nom)
             continue
         if existant.permissions.administrator and role.cle == config.fonctions.direction:
             del voulu["permissions"]  # cochée par le propriétaire, ou déjà conforme
@@ -312,6 +354,13 @@ def _dans_l_ordre(roles, cles):
     return all(roles[bas] < roles[haut] for bas, haut in zip(cles, cles[1:]))
 
 
+def _verifier_nom(cree, voulu):
+    # Sinon, chaque relance ne le retrouverait pas et en créerait un autre.
+    if cree.name != voulu:
+        raise ErreurInstallation(f"Discord a enregistré « {cree.name} » au lieu de « {voulu} ». Écrivez ce nom "
+                                 "dans la configuration, puis relancez.")
+
+
 async def _regler_salons(c):
     serveur, structure = c.serveur, c.structure
     for categorie in c.config.categories:
@@ -319,9 +368,13 @@ async def _regler_salons(c):
         parent = structure.categories.get(categorie.nom)
         if parent is None:
             parent = await serveur.create_category(categorie.nom, overwrites=acces, reason=MOTIF)
+            _verifier_nom(parent, categorie.nom)
             structure.categories[categorie.nom] = parent
         elif _paires(parent.overwrites) != _paires(acces):
             await parent.edit(overwrites=acces, reason=MOTIF)
+            # Discord vient peut-être de changer aussi les salons synchronisés : on les relit.
+            c.structure, _ = await _lire(serveur, c.config)
+            structure = c.structure
         for salon in categorie.salons:
             acces = _acces_salon(c, salon)
             existant = structure.salons.get(salon.nom)
@@ -330,6 +383,7 @@ async def _regler_salons(c):
                 creer = serveur.create_voice_channel if salon.vocal else serveur.create_text_channel
                 structure.salons[salon.nom] = await creer(
                     salon.nom, category=parent, overwrites=acces, **sujet, reason=MOTIF)
+                _verifier_nom(structure.salons[salon.nom], salon.nom)
                 continue
             ecarts = {}
             if _paires(existant.overwrites) != _paires(acces):
@@ -359,7 +413,7 @@ async def _relire_les_acces(c):
 
 async def _publier_guide(c, salon, texte, afficher):
     lieu = c.structure.salons[salon.nom]
-    marqueur = texte.rsplit("\n", 1)[-1]
+    marqueur = f":guide:{salon.nom}]"  # sans le tag : un guide survit à un changement de tag
 
     def est_le_guide(message):
         return message.author.id == c.serveur.me.id and message.content.endswith(marqueur)
@@ -384,11 +438,13 @@ async def _preparer_invitation(c, afficher):
     existantes = await c.serveur.invites()
     if any(i.max_age == 0 and i.max_uses == 0 for i in existantes):
         afficher("Attention : le serveur a des invitations sans limite. Révoquez-les si elles ne servent plus.")
+    # Reprise seulement si elle est encore valable presque toute la durée annoncée.
+    limite = discord.utils.utcnow() + datetime.timedelta(seconds=DUREE_INVITATION - 3600)
     invitation = next((
         i for i in existantes
         if i.channel and i.channel.id == lieu.id and i.inviter and i.inviter.id == c.serveur.me.id
         and i.max_age == DUREE_INVITATION and i.max_uses == 1 and i.uses == 0
-        and (i.expires_at is None or i.expires_at > discord.utils.utcnow())), None)
+        and (i.expires_at is None or i.expires_at > limite)), None)
     if invitation is None:
         invitation = await creer_invitation(lieu, MOTIF)
     afficher(f"Invitation privée (24 heures, une seule personne) : {invitation.url}")

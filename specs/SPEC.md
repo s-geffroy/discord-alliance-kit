@@ -167,7 +167,7 @@ et la correction attendue. Sont refusés :
 | `--webhooks` | crée les webhooks facultatifs et affiche leurs URL secrètes |
 | `--icon` | applique une image locale au serveur |
 
-Technique : Python 3.12 et `discord.py>=2.6,<3`.
+Technique : Python 3.12 et `discord.py>=2.7,<3`.
 
 Fonctionnement en conteneur :
 

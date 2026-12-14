@@ -2,3 +2,4 @@
 *
 !tests/requirements.txt
 .reference/
+token*

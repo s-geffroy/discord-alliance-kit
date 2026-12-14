@@ -76,6 +76,7 @@ exclude:
   - pyproject.toml
   - LICENSE
   - CHANGELOG.md
+  - token*
 
 # Domaine personnalise : ce n'est PAS un reglage de ce fichier. C'est un fichier
 # CNAME a la racine du depot, plus des enregistrements chez le registrar :

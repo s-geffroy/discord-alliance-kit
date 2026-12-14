@@ -123,4 +123,4 @@ La section `textes` est facultative elle aussi :
 ## Modules
 
 Les modules OGame (`fiches`, `inactifs`, `classement`, `operations`, `ghosting`) sont acceptés dans le
-fichier, mais ils ne font encore rien. Le kit vous le rappelle à chaque lancement.
+fichier, mais ils ne font encore rien. Le kit vous le rappelle.

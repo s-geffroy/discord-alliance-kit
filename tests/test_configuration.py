@@ -180,6 +180,10 @@ REFUS = {
             {"cle": f"s{i}", "nom": f"S{i}", "couleur": "#000000"} for i in range(24)]),
             d["fonctions"].update(specialites=[f"s{i}" for i in range(24)])),
         "fonctions.specialites : 23"),
+    "libelles de specialite identiques": (
+        lambda d: d["textes"].update(specialite_aucune="Rien", specialite_toutes="Rien"), "textes.specialite_toutes : "),
+    "libelle egal a une specialite": (
+        lambda d: d["textes"].update(specialite_aucune="Équipe attaque"), "textes.specialite_aucune : "),
     "liste vide": (lambda d: d.update(roles=[]), "roles : une liste non vide"),
 }
 

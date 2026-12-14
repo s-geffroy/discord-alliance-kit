@@ -1,9 +1,11 @@
 import asyncio
 import os
+import pty
 import signal
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import aiohttp
 import discord
@@ -70,7 +72,10 @@ def test_installer_avec_yes_puis_quitter(faux, capsys):
 @pytest.mark.parametrize(("saisie", "installe"), [("INSTALLER", True), ("oui", False), ("installer", False), ("", False)])
 def test_la_confirmation_demande_le_mot_exact(faux, capsys, monkeypatch, saisie, installe):
     monkeypatch.setattr(cli, "_est_un_terminal", lambda: True)
-    monkeypatch.setattr("builtins.input", lambda *_: saisie)
+
+    async def repondre(_):
+        return saisie
+    monkeypatch.setattr(cli, "_demander", repondre)
     assert executer("--installer") == 0
     assert bool(faux.ecritures) is installe
     assert ("annulée" in capsys.readouterr().out) is not installe
@@ -217,7 +222,7 @@ def test_un_battement_impossible_a_ecrire_arrete_le_bot(faux, capsys, tmp_path):
 
 @pytest.mark.parametrize("args", [
     [], ["--plan", "--run"], ["--plan", "--webhooks"], ["--bot-only", "--icon", "x.png"], ["--bot-only", "--yes"],
-    ["--installer", "--yes", "--battement", "x"], ["--lien-bot", "abc"], ["--lien-bot", "12"],
+    ["--installer", "--yes", "--battement", "x"], ["--run", "--webhooks"], ["--lien-bot", "abc"], ["--lien-bot", "12"],
 ])
 def test_usage_refuse(args, capsys):
     with pytest.raises(SystemExit) as info:
@@ -275,3 +280,57 @@ def test_sigterm_arrete_un_vrai_processus_meme_en_attente_de_reconnexion(tmp_pat
         processus.send_signal(signal.SIGTERM)
         assert processus.wait(timeout=10) == 0
         assert time.monotonic() - debut < 5
+
+
+@pytest.mark.parametrize("geste", ["INSTALLER", "SIGTERM", "SIGINT"])
+def test_confirmation_dans_un_vrai_terminal(tmp_path, geste):
+    """Un arrêt pendant la saisie termine vraiment le processus."""
+    programme = tmp_path / "p.py"
+    programme.write_text(
+        f"import asyncio, sys; sys.path.insert(0, {str(Path(__file__).parent)!r})\n"
+        "from faux_discord import FauxDiscord\n"
+        "from discord_alliance_kit.bot import Relais\n"
+        "from discord_alliance_kit.cli import main\n"
+        "async def start(self, token, **k):\n"
+        "    await FauxDiscord().connecter(self)\n"
+        "    self.dispatch('ready')\n"
+        "    await asyncio.sleep(1000)\n"
+        "Relais.start = start\n"
+        f"sys.exit(main(['--config', {str(EXEMPLE)!r}, '--installer', '--guild-id', '{SERVEUR}']))\n")
+    maitre, esclave = pty.openpty()
+    try:
+        with subprocess.Popen([sys.executable, str(programme)], stdin=esclave, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, env=os.environ | {"DISCORD_BOT_TOKEN": TOKEN}) as processus:
+            lu = b""
+            while b"continuer : " not in lu:
+                morceau = processus.stdout.read1()
+                assert morceau, lu
+                lu += morceau
+            if geste == "INSTALLER":
+                os.write(maitre, b"INSTALLER\n")
+            else:
+                processus.send_signal(getattr(signal, geste))
+            try:
+                suite = processus.communicate(timeout=10)[0].decode()
+            except subprocess.TimeoutExpired:
+                processus.kill()
+                raise
+        if geste == "INSTALLER":
+            assert processus.returncode == 0 and "Installation terminée" in suite
+        else:
+            assert processus.returncode == 1 and "rien n'a été modifié" in suite
+    finally:
+        os.close(maitre)
+        os.close(esclave)
+
+
+def test_le_retrait_du_bot_arrete_le_programme(faux, capsys):
+    lancer(faux)
+
+    async def retirer(client):
+        while not client.en_service:
+            await asyncio.sleep(0)
+        client._connection.parse_guild_delete({"id": str(SERVEUR)})
+    faux.apres_connexion = retirer
+    assert executer("--bot-only") == 1
+    assert "retiré du serveur" in capsys.readouterr().err

@@ -61,8 +61,9 @@ def _lire_arguments(argv):
     installe = args.installer or args.run
     if (args.yes or args.icon) and not installe:
         analyseur.error("--yes et --icon vont avec --installer ou --run")
-    if args.webhooks and not (installe or args.lien_bot):
-        analyseur.error("--webhooks va avec --installer, --run ou --lien-bot")
+    if args.webhooks and not (args.installer or args.lien_bot):
+        # Pas avec --run : un service réafficherait les adresses secrètes à chaque démarrage.
+        analyseur.error("--webhooks va avec --installer ou --lien-bot")
     if args.battement and not (args.run or args.bot_only):
         analyseur.error("--battement va avec --run ou --bot-only")
     if args.lien_bot is not None and not re.fullmatch(r"[0-9]{17,20}", args.lien_bot):
@@ -118,7 +119,6 @@ def _est_un_terminal():
 async def _demander(invite):
     import asyncio
 
-    # Fil « daemon » : un arrêt pendant la saisie ne doit pas attendre la touche Entrée.
     boucle, reponse = asyncio.get_running_loop(), asyncio.Future()
 
     def rendre(texte):
@@ -134,8 +134,17 @@ async def _demander(invite):
             boucle.call_soon_threadsafe(rendre, texte)
         except RuntimeError:  # programme déjà arrêté
             pass
-    threading.Thread(target=lire, daemon=True).start()
-    return await reponse
+    try:
+        # Sans fil d'exécution : bloqué dans `input`, il empêcherait le programme de s'arrêter.
+        boucle.add_reader(sys.stdin, lambda: rendre(sys.stdin.readline().strip()))
+    except NotImplementedError:  # Windows
+        threading.Thread(target=lire, daemon=True).start()
+        return await reponse
+    print(invite, end="", flush=True)
+    try:
+        return await reponse
+    finally:
+        boucle.remove_reader(sys.stdin)
 
 
 def _lire_icone(chemin):

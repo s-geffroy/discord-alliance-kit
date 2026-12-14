@@ -1,5 +1,6 @@
 import asyncio
 import copy
+import datetime
 import dataclasses
 
 import discord
@@ -385,11 +386,88 @@ def test_un_marqueur_recopie_par_un_membre_n_est_pas_pris_pour_le_guide():
 
 @pytest.mark.parametrize("changement", [
     {"uses": 1}, {"max_uses": 0}, {"max_age": 0}, {"expires_at": "2026-01-02T00:00:00+00:00"},
+    {"expires_at": (discord.utils.utcnow() + datetime.timedelta(hours=2)).isoformat()},
     {"inviter": {"id": str(PROPRIETAIRE), "username": "x", "discriminator": "0", "avatar": None}},
-], ids=["utilisée", "illimitée", "permanente", "expirée", "d'un autre"])
+], ids=["utilisée", "illimitée", "permanente", "expirée", "bientôt expirée", "d'un autre"])
 def test_seule_une_invitation_valable_du_bot_est_reprise(changement):
     faux = FauxDiscord(MINIMUM)
     lancer(faux)
     faux.invitations[0].update(changement)
     lancer(faux)
     assert len(faux.invitations) == 2
+
+
+# --- adoption d'un serveur existant ---------------------------------------------------
+
+def test_les_droits_remplaces_sur_un_role_existant_sont_annonces():
+    faux = FauxDiscord()
+    faux.ajouter_role("Adjoint", 1, bits("ban_members", "kick_members"))
+    sortie = lancer(faux)
+    ligne = next(x for x in sortie.splitlines() if "Adjoint" in x)
+    assert "Bannir des membres" in ligne and "Gérer les messages" in ligne and "Expulser" not in ligne
+
+
+@pytest.mark.parametrize("nom", ["Chef", "Adjoint", "Joueur"])
+def test_les_porteurs_d_un_role_existant_sont_annonces_comme_internes(nom):
+    faux = FauxDiscord()
+    faux.ajouter_role(nom)
+    assert any(f"« {nom} »" in x and "porteurs" in x for x in lancer(faux).splitlines())
+    assert "porteurs" not in lancer(faux)  # seulement à l'adoption
+
+
+def test_les_membres_actuels_sont_prevenus_qu_ils_deviendront_candidats():
+    faux = FauxDiscord()
+    for i in range(5):
+        faux.ajouter_membre(i + 1, f"m{i}")
+    assert "« Nouveau »" in lancer(faux)
+    assert "« Nouveau »" not in lancer(faux)
+
+
+def test_un_role_administrateur_que_le_bot_ne_peut_pas_regler_arrete_tout():
+    faux = FauxDiscord(MINIMUM)
+    faux.ajouter_role("Adjoint", 1, ADMIN)
+    refus(faux, "« Adjoint »")
+
+
+@pytest.mark.parametrize(("nom", "type_"), [("Salon vocal", VOCAL), ("Vocal", CATEGORIE)])
+def test_un_salon_que_le_bot_voit_sans_pouvoir_le_gerer_arrete_tout(nom, type_):
+    faux = FauxDiscord(MINIMUM)
+    ferme = {SERVEUR: (0, bits("connect") if type_ == VOCAL else bits("manage_channels")),
+             **({ROLE_BOT: (0, bits("manage_channels"))} if type_ == CATEGORIE else {})}
+    parent = None if type_ == CATEGORIE else faux.ajouter_salon("Vocal", CATEGORIE)
+    faux.ajouter_salon(nom, type_, parent, ferme)
+    assert "Gérer" in refus(faux, f"« {nom} »")
+
+
+def test_un_nom_reecrit_par_discord_arrete_sans_multiplier_les_copies():
+    faux = FauxDiscord()
+    faux.reecrire_nom = lambda nom: nom.replace("Salon vocal", "Salon-vocal")
+    with pytest.raises(ErreurInstallation, match="Salon-vocal"):
+        lancer(faux)
+
+
+def test_un_salon_synchronise_suit_sa_categorie_sans_fausse_alerte():
+    faux = FauxDiscord(MINIMUM)
+    lancer(faux)
+    gestion, conseil = faux.salon("Gestion"), faux.salon("conseil")
+    ancien = [o for o in faux.salons[gestion]["permission_overwrites"]
+              if o["id"] != str(faux.role("Adjoint"))]
+    faux.salons[gestion]["permission_overwrites"] = ancien
+    faux.salons[conseil]["permission_overwrites"] = ancien
+    lancer(faux)
+    # Le salon « conseil » veut d'autres accès que sa catégorie, qui vient de les écraser.
+    vocal, interne = faux.salon("Vocal"), faux.salon("Salon vocal")
+    faux.salons[vocal]["permission_overwrites"] = faux.salons[interne]["permission_overwrites"]
+    lancer(faux)
+
+
+def test_changer_le_tag_modifie_les_guides_sur_place():
+    faux = FauxDiscord(MINIMUM)
+    lancer(faux)
+    lancer(faux, dataclasses.replace(CONFIG, tag="NEW"))
+    (message,) = faux.messages[faux.salon("regles")]
+    assert message["content"].endswith("[NEW:guide:regles]")
+
+
+def test_le_droit_webhook_manquant_donne_la_bonne_commande():
+    refus(FauxDiscord(MINIMUM), "--lien-bot avec --webhooks", options=Options(webhooks=True))
