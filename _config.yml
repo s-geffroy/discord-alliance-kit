@@ -6,14 +6,18 @@
 # avec leurs accents : ils seront lus par des visiteurs. La regle « sans
 # accents » de ce depot vise les fichiers d'infrastructure, pas le contenu.
 title: discord-alliance-kit
-description: Une ligne pour dire de quoi parle ce site.
-author: Auteur
+description: >-
+  Outil libre pour préparer le serveur Discord d'une alliance OGame à partir
+  d'un seul fichier de configuration.
+author: s-geffroy
+lang: fr
+timezone: Europe/Paris
 
 # L'adresse publique du site, sans barre oblique finale.
 #   site de projet    : https://<utilisateur>.github.io
 #   site d'utilisateur: https://<utilisateur>.github.io
 #   domaine personnel : https://www.exemple.fr
-url: "https://CHANGEME.github.io"
+url: "https://s-geffroy.github.io"
 
 # LE PIEGE A CONNAITRE. baseurl est le chemin sous lequel le site est servi :
 #

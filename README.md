@@ -33,9 +33,6 @@ le kit installe, le plan se calcule sur votre ordinateur, sans connexion.
 **Il vous faut** [Python 3.12 ou plus](https://www.python.org/downloads/) et
 [Git](https://git-scm.com/downloads).
 
-> Au 2026-12-14, le code n'est pas encore publie sur GitHub. L'installation et
-> le lien vers l'exemple marcheront apres la prochaine publication.
-
 1. Ouvrez un terminal et installez le kit :
 
    ```bash
@@ -139,15 +136,12 @@ assets/                     images et fichiers joints du site
 ## Site de documentation
 
 Le depot contient aussi un site Jekyll, prevu pour la documentation et construit
-par GitHub Pages. Il n'est pas encore en ligne, et sa page d'accueil est
-provisoire.
+par GitHub Pages. Seule la page d'accueil est ecrite.
 
 ### Activer le site
 
-1. Dans `_config.yml`, remplacez la valeur provisoire de `url`, completez
-   `description` et `author`, puis gardez `baseurl: "/discord-alliance-kit"`.
-2. Sur GitHub, ouvrez **Settings > Pages**.
-3. Choisissez *Deploy from a branch*, puis `main` et `/ (root)`.
+1. Sur GitHub, ouvrez **Settings > Pages**.
+2. Choisissez *Deploy from a branch*, puis `main` et `/ (root)`.
 
 Pour un domaine personnalise, configurez le DNS, puis saisissez le domaine dans
 **Settings > Pages**. Videz alors `baseurl`. Ne creez pas le fichier `CNAME` a
@@ -183,4 +177,5 @@ categories: [notes]
 
 ## Licence
 
-[MIT](LICENSE).
+[MIT](LICENSE). Les agents et skills de `.claude/` repris de tiers gardent leur
+licence d'origine : voir [.claude/LICENCES](.claude/LICENCES/README.md).

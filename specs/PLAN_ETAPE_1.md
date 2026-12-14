@@ -220,6 +220,6 @@ accessibilité attendent la page de documentation.
 ## 8. Avant le premier push
 
 1. Fait : les commits portent l'adresse noreply de GitHub.
-2. Compléter les licences des agents et skills repris de tiers, ou les retirer du dépôt public.
-3. Remplacer `CHANGEME` et la description provisoire dans `_config.yml`, et relire la page d'accueil.
+2. Fait : licences des agents et skills repris de tiers dans `.claude/LICENCES/`.
+3. Fait : `_config.yml` et la page d'accueil.
 4. Accord explicite, puis push ; vérifier que `/src/`, `/tests/` et `/exemples/` répondent 404.

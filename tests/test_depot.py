@@ -1,4 +1,5 @@
 """Le dépôt porte à la fois un paquet Python et un site Jekyll public."""
+import re
 from pathlib import Path
 
 import yaml
@@ -33,3 +34,22 @@ def test_le_temoin_prive_est_ignore_par_git_et_par_docker():
 def test_les_fichiers_prives_probables_sont_ignores_par_git():
     lignes = (RACINE / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert {".env*", "*.env", ".reference*", "/state/", "/*alliance*.yaml"} <= set(lignes)
+
+
+def test_chaque_agent_ou_skill_repris_d_un_tiers_a_sa_licence():
+    claude = RACINE / ".claude"
+    manquantes = []
+    for fichier in [*claude.glob("skills/*/SKILL.md"), *claude.glob("agents/*.md")]:
+        origine = re.search(r"Importe de https://github\.com/([\w.-]+)/([\w.-]+)", fichier.read_text(encoding="utf-8"))
+        if origine and not (fichier.parent / "LICENSE.txt").is_file() \
+                and not (claude / "LICENCES" / f"{origine[1]}_{origine[2]}.txt").is_file():
+            manquantes.append(str(fichier.relative_to(claude)))
+    assert manquantes == []
+
+
+def test_le_site_n_a_plus_de_valeur_provisoire():
+    config = yaml.safe_load((RACINE / "_config.yml").read_text(encoding="utf-8"))
+    assert config["url"] == "https://s-geffroy.github.io"
+    assert config["baseurl"] == "/discord-alliance-kit"
+    assert "Une ligne pour dire" not in config["description"] and config["author"] != "Auteur"
+    assert "Remplace ce texte" not in (RACINE / "index.md").read_text(encoding="utf-8")
