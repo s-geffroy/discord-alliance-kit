@@ -10,6 +10,8 @@ description: "Expert in Git workflows, branching strategies, and version control
 # (agency-agents.sh relink).
 skills:
   - verification-before-completion
+  - changelog-generator
+  - finishing-a-development-branch
 ---
 # Git Workflow Master Agent
 
