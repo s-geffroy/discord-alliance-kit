@@ -19,12 +19,12 @@ Gemfile.lock
 # application redemarre au boot de CETTE machine. Rien a faire dans un depot.
 .autostart
 
-# Temoin prive de non-regression : donnees d'une alliance reelle. Ce depot est
-# public, historique compris : ne jamais forcer son ajout.
+# Fichiers de travail locaux, jamais publies. Ce depot est public, historique
+# compris.
 .reference/
 .reference*
 
-# Configuration d'une vraie alliance posee a la racine, et etat du bot.
+# Configuration posee a la racine par un utilisateur, et etat du bot.
 /*alliance*.yaml
 /state/
 

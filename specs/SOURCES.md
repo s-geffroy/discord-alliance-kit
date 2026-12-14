@@ -2,19 +2,9 @@
 
 État au 2026-12-14. Voir [SPEC.md](SPEC.md).
 
-## Documents de cadrage (privés)
+## Sources de départ
 
-Ils contiennent des données propres à une alliance : ni leur contenu ni leurs liens ne figurent ici.
-Le responsable du projet en tient la liste dans la mémoire privée du projet.
-
-- mémoire du projet, version du 2026-12-14T12:52Z ;
-- dossier d'implémentation ;
-- script de référence v1.0.
-
-## Sources publiques du cadrage
-
-Reprises du dossier d'implémentation. Elles n'ont pas été relues pour cette spécification, sauf
-mention contraire.
+Elles n'ont pas été relues pour cette spécification, sauf mention contraire.
 
 | Source | Usage |
 |---|---|
@@ -27,7 +17,7 @@ mention contraire.
 | https://discordbotlist.com/bots/spypasta/upvote | bot Discord examiné, non retenu |
 | https://github.com/Army-py/OgameBot | bot Discord examiné, non retenu |
 
-## Sources ajoutées lors des vérifications du 2026-12-14
+## Sources vérifiées le 2026-12-14
 
 | Source | Ce qu'elle établit |
 |---|---|

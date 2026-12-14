@@ -9,8 +9,7 @@ Chaque point important porte un statut :
 - **[VÉRIFIÉ]** : contrôlé le 2026-12-14, source dans SOURCES.md ;
 - **[À VÉRIFIER]** : hypothèse à contrôler avant de coder.
 
-Sans mention, une exigence vient du cadrage du projet. « Script v1.0 » désigne le script de
-référence cité dans SOURCES.md : il n'est pas copié dans ce dépôt.
+Sans mention, il s'agit d'une exigence du projet.
 
 ## 1. Objet
 
@@ -33,8 +32,8 @@ Le bot ne se connecte jamais au jeu et n'y automatise rien.
   Pages publie la documentation.
 - **[DÉCISION]** Cinq fonctions s'ajoutent à l'installation : fiches, inactifs, classement
   quotidien, opérations AG/lune, calculateur de ghosting. La dernière est la plus attendue.
-- **[DÉCISION]** Le moteur est générique. La configuration d'une alliance réelle vit dans un autre
-  dépôt, qui utilise une version taguée du kit sans en copier le code.
+- **[DÉCISION]** Le moteur est générique. Chaque utilisateur garde sa configuration chez lui et installe
+  une version taguée du kit, sans en copier le code.
 - **[DÉCISION]** Le kit est entièrement piloté par un fichier YAML.
 
 ## 3. Confidentialité du dépôt
@@ -69,8 +68,7 @@ premier commit.
 
 ### 4.2 Fonctions du moteur
 
-Dans le script v1.0, les commandes dépendent de clés de rôles fixes. Le kit sépare donc la
-fonction du rôle : chaque alliance nomme ses rôles librement, puis les relie. **[PROPOSITION]**
+Le kit sépare la fonction du rôle : chaque alliance nomme ses rôles librement, puis les relie. **[PROPOSITION]**
 
 | Fonction | Usage |
 |---|---|
@@ -182,7 +180,7 @@ Fonctionnement en conteneur :
 
 ## 6. Garde-fous
 
-Tous viennent du script v1.0 et sont obligatoires.
+Ils sont tous obligatoires.
 
 **Installation**
 
@@ -388,8 +386,8 @@ total = round(somme des conso) + 1
 la flotte en un temps égal au temps déjà écoulé.
 
 **Statut des formules : [À VÉRIFIER].** Un recoupement avec un code tiers (SOURCES.md) confirme
-les distances, la durée et les seuils de réacteurs. Il révèle aussi trois points absents du
-cadrage initial :
+les distances, la durée et les seuils de réacteurs. Il révèle aussi trois points à ne pas
+oublier :
 
 1. le facteur de deutérium de l'univers (`globalDeuteriumSaveFactor`) s'applique à la
    consommation unitaire **avant arrondi**, pas au total ;
@@ -427,8 +425,7 @@ bonus de classe et trois vitesses de flotte (`speedFleetPeaceful`, `speedFleetWa
 
 1. `--plan` sur l'exemple neutre donne une sortie identique à la référence enregistrée dans les
    tests, sans réseau ni token.
-2. La configuration d'une alliance réelle, dans son dépôt privé, redonne la structure du script
-   v1.0. Cette comparaison ne se fait jamais ici.
+2. Les droits calculés pour l'exemple neutre égalent une table écrite à la main.
 3. Chaque refus du § 4.4 a un test.
 4. Chaque garde-fou du § 6 a un test, avec un faux client Discord.
 5. Le calculateur passe au moins dix cas de référence relevés en jeu ou dans un simulateur reconnu,
@@ -498,7 +495,7 @@ distinct du serveur de toute alliance.
 
 ## 16. Points ouverts
 
-1. **Permission Administrator.** Le script v1.0 l'exige pour installer, alors que le § 10 l'exclut
+1. **Permission Administrator.** L'exiger pour installer serait simple, mais le § 10 l'exclut
    pour un bot tiers, ce que le kit est pour ses utilisateurs. Recommandation : chercher une liste
    minimale de permissions ; à défaut, n'accorder Administrator que pendant l'installation. Contrainte
    **[VÉRIFIÉ]** : un bot ne peut donner à un rôle que les permissions qu'il possède. Il ne
@@ -513,7 +510,7 @@ distinct du serveur de toute alliance.
    les tests, le Dockerfile et les fichiers de projet à `exclude:` dans `_config.yml` avant leur
    premier push.
 5. **Droits à fixer à l'étape 2.** Ceux de `@everyone` sur le serveur (§ 6), ceux du bot dans les
-   salons privés s'il n'a pas Administrator, et les droits vocaux que le script v1.0 ne règle pas
+   salons privés s'il n'a pas Administrator, et les droits vocaux que le kit ne règle pas
    (partage d'écran, messages et fichiers dans le salon vocal).
 6. **Langues.** Les textes du bot sont d'abord en français. Faut-il prévoir l'anglais dès la
    première version ?
