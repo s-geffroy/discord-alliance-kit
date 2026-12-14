@@ -1,110 +1,186 @@
 # discord-alliance-kit
 
-Site **Jekyll** publie par **GitHub Pages**. **Rien n'est heberge ici.**
+Preparez le serveur Discord de votre alliance OGame a partir d'un seul fichier
+de configuration : roles, categories, salons, permissions et guides epingles.
 
-## Ce que ce depot est
+Le kit s'adresse aux createurs d'alliance, meme sans experience du
+developpement. Vous decrivez votre serveur dans un fichier texte au format YAML.
+Le kit le verifie et vous montre la structure obtenue.
 
-Un espace de travail versionne, isole des autres applications du VPS, avec son
-propre Claude Code authentifie. Le site, lui, est construit par GitHub a chaque
-`git push` et servi depuis les serveurs de GitHub.
+## Ou en est le projet
 
-`sudo appctl validate` repondra « 0 service », et c'est normal : `app.yaml` et
-`compose.yaml` declarent explicitement qu'il n'y a rien a demarrer.
+Version `0.1.0.dev0`, en developpement. **Le kit ne cree encore rien sur
+Discord.**
 
-Si quelqu'un demande de « deployer le site ici », c'est qu'il s'est trompe de
-template : `static` est celui d'un site servi par ce VPS.
+| Fonction | Etat |
+|---|---|
+| Verifier votre fichier de configuration | disponible |
+| Afficher le plan du serveur, hors ligne (`--plan`) | disponible |
+| Creer la structure sur Discord | prevu |
+| Bot : accreditations, invitations, alertes | prevu |
+| Modules OGame : fiches, inactifs, classement, operations, ghosting | prevu |
 
-## Prerequis, a trancher AVANT de creer le depot distant
+Aucune version stable n'est publiee. Le format du fichier peut encore changer.
 
-GitHub Pages est disponible :
+Le bot ne se connectera jamais au jeu et n'y automatisera rien. Les donnees du
+jeu viendront de l'API publique d'OGame, en lecture seule.
 
-- sur un depot **public**, avec un compte **GitHub Free** ;
-- sur un depot **prive**, seulement a partir de **GitHub Pro** (payant).
+## Essayer le plan
 
-Et dans les deux cas, **le site publie est public**. Un depot prive protege les
-sources, pas le site. Restreindre l'acces au site lui-meme demande une
-organisation sur GitHub Enterprise Cloud.
+Vous n'avez besoin ni d'un bot, ni d'un token, ni d'un serveur Discord. Une fois
+le kit installe, le plan se calcule sur votre ordinateur, sans connexion.
 
-C'est a decider avant l'etape « Rattacher un depot GitHub prive ? » de
-`workon new` : apres, le depot existe.
+**Il vous faut** [Python 3.12 ou plus](https://www.python.org/downloads/) et
+[Git](https://git-scm.com/downloads).
 
-## Activer Pages
+> Au 2026-12-14, le code n'est pas encore publie sur GitHub. L'installation et
+> le lien vers l'exemple marcheront apres la prochaine publication.
 
-1. Creer le depot sur GitHub, y pousser ce projet.
-2. Depot > **Settings** > **Pages**.
-3. **Source** : *Deploy from a branch*.
-4. **Branch** : `main`, dossier `/ (root)`.
+1. Ouvrez un terminal et installez le kit :
 
-Aucun workflow GitHub Actions n'est necessaire : le constructeur Jekyll natif
-fait le travail. Le modele inverse -- Jekyll 4 et greffons libres, batis par un
-workflow de ce depot -- est le template `github-pages-ci` ; les deux s'excluent,
-puisqu'ils demandent des reglages differents dans Settings > Pages.
+   ```bash
+   pip install git+https://github.com/s-geffroy/discord-alliance-kit
+   ```
 
-## Publier
+2. Telechargez
+   [l'exemple fictif](https://github.com/s-geffroy/discord-alliance-kit/blob/main/exemples/alliance-exemple.yaml)
+   et enregistrez-le sous le nom `mon-alliance.yaml`.
+
+3. Dans le terminal, placez-vous dans le dossier de ce fichier, puis lancez :
+
+   ```bash
+   discord-alliance-kit --config mon-alliance.yaml --plan
+   ```
+
+4. Modifiez le fichier avec un editeur de texte, puis relancez la commande.
+   Les commentaires de l'exemple expliquent les principaux reglages.
+
+Le plan liste les roles, puis les salons de chaque categorie. Extrait obtenu
+avec l'exemple :
+
+```
+Accueil
+  # regles | everyone | lecture seule
+  # candidatures | nouveau, adjoint, chef
+  # diplomatie | visiteur, adjoint, chef
+```
+
+Chaque ligne donne le salon, puis les roles qui y ont acces. `everyone` designe
+tous les membres du serveur Discord.
+
+**Si le fichier contient une erreur**, le kit affiche la liste des points a
+corriger, sans afficher de plan. **Si vous lisez « Modules pas encore
+disponibles »**, c'est normal : les modules sont acceptes dans le fichier, mais
+ils ne font encore rien.
+
+## Proteger vos secrets
+
+Le token d'un bot en donne le controle. L'URL d'un webhook permet a quiconque la
+connait de publier dans votre salon.
+
+- N'ecrivez jamais de token ni d'URL de webhook dans le fichier YAML. Le kit
+  refuse le fichier s'il en reconnait un.
+- N'en publiez jamais dans un ticket, un message ou une capture d'ecran.
+- Si un secret a fuite, revoquez-le tout de suite dans Discord. Effacer le
+  message ne suffit pas.
+- Gardez la configuration de votre alliance hors de ce depot : il est public,
+  historique compris.
+
+## Obtenir de l'aide
+
+Posez votre question ou signalez un bogue dans les
+[tickets GitHub](https://github.com/s-geffroy/discord-alliance-kit/issues).
+Un serveur Discord de support est prevu ; il n'existe pas encore.
+
+## Contribuer
+
+La [specification](specs/SPEC.md) decrit le comportement attendu et l'ordre de
+realisation. Ecrivez le test avant le code. N'utilisez que des donnees fictives :
+ni nom d'alliance, ni pseudo, ni coordonnees reels.
+
+Sur le VPS du projet, les tests tournent dans un conteneur jetable :
 
 ```bash
-git add -A
-git commit -m "..."
-git push
+sudo appctl run tests pytest
 ```
 
-C'est tout. La construction prend une a deux minutes ; son deroulement et ses
-echecs sont visibles dans l'onglet **Actions** du depot, meme sans workflow --
-le constructeur natif s'y affiche.
+Apres un changement de `tests/requirements.txt` ou de `tests/Dockerfile`,
+reconstruisez d'abord l'image :
 
-## Organisation
-
-```
-_config.yml        reglages du site (titre, url, baseurl, greffons, exclusions)
-index.md           page d'accueil
-404.html           page servie sur une adresse inconnue
-_posts/            articles : AAAA-MM-JJ-titre.md
-_drafts/           brouillons : jamais publies (a creer au besoin)
-assets/            images, fichiers joints
-specs/             specifications du projet, exclues du site
+```bash
+sudo appctl build tests
 ```
 
-Un article porte un front matter :
+Pour essayer la commande sans installer le paquet :
+
+```bash
+sudo appctl run tests python -m discord_alliance_kit --config exemples/alliance-exemple.yaml --plan
+```
+
+Aucun service ne tourne sur ce VPS. `tests` est un outil lance a la demande.
+
+### Organisation du depot
+
+```
+src/discord_alliance_kit/   code du kit
+tests/                      tests et image Docker de test
+exemples/                   configuration fictive a copier
+specs/                      specification, sources et plans
+pyproject.toml              paquet Python : version minimale, dependances
+compose.yaml, app.yaml      outil de test et declaration pour le VPS
+
+_config.yml                 reglages du site Jekyll
+index.md, 404.html          pages du site
+_posts/                     articles : AAAA-MM-JJ-titre.md
+_drafts/                    brouillons, non publies (a creer au besoin)
+assets/                     images et fichiers joints du site
+```
+
+## Site de documentation
+
+Le depot contient aussi un site Jekyll, prevu pour la documentation et construit
+par GitHub Pages. Il n'est pas encore en ligne, et sa page d'accueil est
+provisoire.
+
+### Activer le site
+
+1. Dans `_config.yml`, remplacez la valeur provisoire de `url`, completez
+   `description` et `author`, puis gardez `baseurl: "/discord-alliance-kit"`.
+2. Sur GitHub, ouvrez **Settings > Pages**.
+3. Choisissez *Deploy from a branch*, puis `main` et `/ (root)`.
+
+Pour un domaine personnalise, configurez le DNS, puis saisissez le domaine dans
+**Settings > Pages**. Videz alors `baseurl`. Ne creez pas le fichier `CNAME` a
+la main. Voir
+[la documentation de GitHub](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site).
+
+### Publier
+
+Un `git push` sur `main` rend le code public. Une fois Pages active, il met aussi
+le site a jour en une a deux minutes. Les echecs de construction s'affichent dans
+l'onglet **Actions** du depot. N'ajoutez pas de workflow GitHub Actions.
+
+Un article porte cet en-tete :
 
 ```markdown
 ---
 layout: post
 title: "Titre de l'article"
-date: 2026-08-25
+date: 2026-12-14
 categories: [notes]
 ---
 ```
 
-## Domaine personnalise
+### Limites de Jekyll sur GitHub Pages
 
-Saisir le domaine dans **Settings > Pages** : GitHub cree lui-meme le commit du
-fichier `CNAME`. Cote DNS, chez le registrar :
+- La version est Jekyll 3.10. Les recettes pour Jekyll 4 peuvent echouer.
+- Seuls les greffons de la
+  [liste blanche](https://pages.github.com/versions.json) sont charges. Le
+  dossier `_plugins/` est ignore sans avertissement.
+- Pour changer de theme, utilisez `remote_theme:`.
+- Tout fichier place a la racine est publie sur le site, sauf s'il figure dans
+  `exclude:` de `_config.yml`. Un test verifie cette liste.
 
-- apex (`exemple.fr`) : quatre enregistrements **A** vers `185.199.108.153`,
-  `185.199.109.153`, `185.199.110.153`, `185.199.111.153` ;
-- sous-domaine (`www`) : un **CNAME** vers `<utilisateur>.github.io`.
+## Licence
 
-Puis cocher **Enforce HTTPS** -- disponible jusqu'a 24 h apres la
-configuration, le temps que le certificat soit emis.
-
-**Rien de tout cela ne passe par ce VPS** : ni Traefik, ni `app.yaml`, ni
-`app-exposure.py`, ni la zone publique de `/opt/infra/.env`.
-
-Ne pas oublier de vider `baseurl` dans `_config.yml` en meme temps.
-
-## Ce que le constructeur natif ne sait pas faire
-
-- Il tourne en **safe mode** : les greffons deposes dans `_plugins/` sont
-  **ignores**, sans erreur ni avertissement.
-- Seule la liste blanche de <https://pages.github.com/versions.json> est
-  chargeable -- `jekyll-feed`, `jekyll-seo-tag`, `jekyll-sitemap`,
-  `jekyll-redirect-from`, `jekyll-remote-theme` et quelques autres.
-- La version de Jekyll est **3.10**, pas Jekyll 4. Les recettes du web qui
-  supposent Jekyll 4 ne marchent pas ici.
-- Pour changer de theme sans sortir du constructeur natif : `remote_theme:`,
-  qui est dans la liste blanche.
-
-## Commandes
-
-`sudo appctl validate` repond « 0 service » ; `build`, `up`, `down`, `rebuild`
-et `restart` sortent en 0 sans rien faire.
+[MIT](LICENSE).
