@@ -3,6 +3,13 @@
 Le kit suit [SemVer](https://semver.org/lang/fr/). Avant la version 1.0.0, le format de la
 configuration peut changer.
 
+## 0.2.0rc2
+
+Version candidate.
+
+- L'installation fait une pause après la création des rôles, pour les donner dans Discord avant que les
+  accès des salons ne changent.
+
 ## 0.2.0rc1
 
 Version candidate : à essayer sur un serveur de test.

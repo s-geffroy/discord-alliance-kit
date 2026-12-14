@@ -194,6 +194,8 @@ Ils sont tous obligatoires.
 - Chaque guide porte un marqueur stable, `[<TAG>:guide:<salon>]`. Une relance le met à jour au
   lieu de le republier.
 - Une installation interrompue se relance sans créer de doublon.
+- Dans un terminal, elle fait une pause après la création des rôles et avant les salons : le responsable
+  les attribue dans Discord.
 
 **Permissions**
 

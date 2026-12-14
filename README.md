@@ -9,7 +9,7 @@ Le kit le verifie, vous montre la structure obtenue, puis la cree sur Discord.
 
 ## Ou en est le projet
 
-Version candidate `0.2.0rc1`. **Essayez-la d'abord sur un serveur Discord de
+Version candidate `0.2.0rc2`. **Essayez-la d'abord sur un serveur Discord de
 test.** Le guide complet est sur le
 [site de documentation](https://s-geffroy.github.io/discord-alliance-kit/).
 
@@ -37,7 +37,7 @@ le kit installe, le plan se calcule sur votre ordinateur, sans connexion.
 1. Ouvrez un terminal et installez le kit :
 
    ```bash
-   pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc1
+   pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc2
    ```
 
 2. Telechargez

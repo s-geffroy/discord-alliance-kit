@@ -22,15 +22,15 @@ Sous Linux et macOS :
 ```bash
 python3 -m venv kit
 source kit/bin/activate
-pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc1
+pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc2
 ```
 
 Sous Windows, dans PowerShell :
 
-```powershell
+```text
 py -m venv kit
 kit\Scripts\Activate.ps1
-pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc1
+pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc2
 ```
 
 Dans un nouveau terminal, relancez la ligne « activate » avant d'utiliser le kit.
@@ -84,7 +84,7 @@ export DISCORD_BOT_TOKEN_FILE=token.txt
 
 Sous Windows, dans PowerShell :
 
-```powershell
+```text
 $env:DISCORD_BOT_TOKEN_FILE = "token.txt"
 ```
 
@@ -105,8 +105,19 @@ Lisez les lignes « Attention » avant de taper `INSTALLER`.
 
 - **Un rôle qui porte le même nom qu'un rôle du fichier est repris**, avec ses porteurs. Ses droits sont
   remplacés. Vérifiez qui porte déjà un rôle du staff.
-- **Chaque membre sans rôle de l'alliance devient candidat** au premier démarrage du bot. Donnez d'abord
-  leur rôle à vos membres actuels, entre l'installation et le démarrage du bot.
+- **Chaque membre sans rôle de l'alliance devient candidat** au premier démarrage du bot. Donnez leur rôle
+  à vos membres actuels pendant l'installation, comme ci-dessous.
+
+### Donner les rôles à vos membres
+
+Le kit crée d'abord les rôles, puis **fait une pause** avant de toucher aux salons. Vos membres gardent
+donc leurs accès pendant ce temps.
+
+1. Dans Discord, faites un clic droit sur un membre, puis **Rôles**, et cochez le sien. N'oubliez pas
+   votre propre rôle.
+2. Quand c'est fait, revenez au terminal et appuyez sur Entrée. L'installation continue.
+
+Avec `--yes`, il n'y a pas de pause : donnez les rôles après `--installer`, puis lancez `--bot-only`.
 
 ### Si l'installation s'interrompt
 
@@ -144,7 +155,7 @@ Changer le statut d'un joueur lui retire ses spécialités ; ses autres rôles s
 | `--bot-only` | rester en ligne, sans installer |
 | `--config FICHIER` | votre configuration |
 | `--guild-id ID` | serveur cible, ou variable `DISCORD_GUILD_ID` |
-| `--yes` | installer sans confirmation ; obligatoire sans terminal |
+| `--yes` | installer sans confirmation ni pause ; obligatoire sans terminal |
 | `--icon IMAGE` | changer l'icône du serveur (PNG ou JPEG) |
 | `--webhooks` | avec `--installer` : créer les webhooks prévus et afficher leurs adresses secrètes ; avec `--lien-bot` : demander la permission nécessaire |
 | `--battement FICHIER` | toucher ce fichier toutes les 30 secondes tant que Discord répond |

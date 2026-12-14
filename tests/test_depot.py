@@ -103,6 +103,8 @@ def test_la_documentation_suit_le_code():
     citees = set(re.findall(r"(?<![\w-])--[a-z][a-z-]+", " ".join(lire.values()))) - {"--upgrade", "--force-reinstall"}
     assert citees <= options and options - {"--version"} <= set(re.findall(r"--[a-z-]+", lire["installation.md"]))
     assert f"## {__version__}" in lire["CHANGELOG.md"]
+    for page in (lire["installation.md"], (RACINE / "README.md").read_text(encoding="utf-8")):
+        assert set(re.findall(r"discord-alliance-kit@v(\S+)", page)) == {__version__}
 
 
 def test_l_exemple_yaml_de_la_documentation_est_accepte():
