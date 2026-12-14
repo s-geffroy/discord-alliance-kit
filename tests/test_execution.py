@@ -73,8 +73,8 @@ def test_installer_avec_yes_puis_quitter(faux, capsys):
 def test_la_confirmation_demande_le_mot_exact(faux, capsys, monkeypatch, saisie, installe):
     monkeypatch.setattr(cli, "_est_un_terminal", lambda: True)
 
-    async def repondre(question):
-        return saisie if "INSTALLER" in question else ""
+    async def repondre(_):
+        return saisie
     monkeypatch.setattr(cli, "_demander", repondre)
     assert executer("--installer") == 0
     assert bool(faux.ecritures) is installe
@@ -307,7 +307,7 @@ def test_confirmation_dans_un_vrai_terminal(tmp_path, geste):
                 assert morceau, lu
                 lu += morceau
             if geste == "INSTALLER":
-                os.write(maitre, b"INSTALLER\n\n")
+                os.write(maitre, b"INSTALLER\n")
             else:
                 processus.send_signal(getattr(signal, geste))
             try:
@@ -334,30 +334,3 @@ def test_le_retrait_du_bot_arrete_le_programme(faux, capsys):
     faux.apres_connexion = retirer
     assert executer("--bot-only") == 1
     assert "retiré du serveur" in capsys.readouterr().err
-
-
-def test_run_fait_une_pause_pour_donner_les_roles_dans_discord(faux, capsys, monkeypatch):
-    faux.ajouter_membre(50, "ancien")
-    questions = []
-
-    async def repondre(question):
-        questions.append(question)
-        if "INSTALLER" in question:
-            return "INSTALLER"
-        # Pendant la pause, le propriétaire donne un rôle dans Discord.
-        faux.membres[50]["roles"] = [str(faux.role("Joueur"))]
-        return ""
-    monkeypatch.setattr(cli, "_est_un_terminal", lambda: True)
-    monkeypatch.setattr(cli, "_demander", repondre)
-    arreter_apres(faux, lambda c: c.en_service)
-    assert executer("--run") == 0
-    assert len(questions) == 2 and "Entrée" in questions[1]
-    assert "Joueur" in capsys.readouterr().out
-    assert faux.membres[50]["roles"] == [str(faux.role("Joueur"))]  # et non candidat
-
-
-def test_avec_yes_il_n_y_a_pas_de_pause(faux, monkeypatch):
-    async def interdit(_):
-        raise AssertionError("question posée")
-    monkeypatch.setattr(cli, "_demander", interdit)
-    assert executer("--installer", "--yes") == 0

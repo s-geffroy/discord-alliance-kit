@@ -47,11 +47,11 @@ def _lire_arguments(argv):
     modes.add_argument("--plan", action="store_true", help="afficher hors ligne ce qui sera créé")
     modes.add_argument("--lien-bot", metavar="IDENTIFIANT",
                        help="afficher l'adresse qui invite le bot ; IDENTIFIANT est celui de l'application Discord")
-    modes.add_argument("--installer", action="store_true", help="créer ou mettre à jour le serveur, puis quitter")
+    modes.add_argument("--installer", action="store_true", help="configurer un serveur neuf, puis quitter")
     modes.add_argument("--run", action="store_true", help="installer, puis rester en ligne")
     modes.add_argument("--bot-only", action="store_true", help="rester en ligne, sans installer")
     analyseur.add_argument("--guild-id", metavar="IDENTIFIANT", help="serveur cible (ou DISCORD_GUILD_ID)")
-    analyseur.add_argument("--yes", action="store_true", help="installer sans confirmation ni pause")
+    analyseur.add_argument("--yes", action="store_true", help="installer sans demander de confirmation")
     analyseur.add_argument("--webhooks", action="store_true",
                            help="créer les webhooks prévus et afficher leurs adresses secrètes")
     analyseur.add_argument("--icon", type=Path, metavar="IMAGE", help="icône du serveur, en PNG ou JPEG")
@@ -96,11 +96,14 @@ def _se_connecter(config, args):
     from .execution import ErreurExecution, Mode, executer
     from .installation import ErreurInstallation, Options
     discord.utils.setup_logging()
+
+    async def confirmer():
+        return args.yes or await _demander("Tapez INSTALLER pour continuer : ") == "INSTALLER"
     try:
         asyncio.run(executer(
             config, Mode(installation=args.installer or args.run, permanent=args.run or args.bot_only),
-            serveur, token, options=Options(webhooks=args.webhooks, icone=icone),
-            demander=None if args.yes else _demander, battement=args.battement))
+            serveur, token, options=Options(webhooks=args.webhooks, icone=icone), confirmer=confirmer,
+            battement=args.battement))
     except (ErreurExecution, ErreurInstallation) as exc:
         print(f"ÉCHEC : {exc}", file=sys.stderr)
         return 1

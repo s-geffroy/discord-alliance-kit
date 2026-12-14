@@ -4,13 +4,13 @@ title: Installation
 permalink: /installation/
 ---
 
-Comptez une demi-heure. Essayez d'abord sur un **serveur Discord de test**, vide : vous verrez le
-résultat sans rien risquer sur celui de votre alliance.
+Comptez une demi-heure. Le kit configure un serveur Discord **neuf**, avant l'arrivée des membres. Il
+n'est pas fait pour réorganiser un serveur déjà utilisé.
 
 ## Ce qu'il vous faut
 
 - [Python 3.12 ou plus](https://www.python.org/downloads/) et [Git](https://git-scm.com/downloads) ;
-- un serveur Discord dont vous êtes propriétaire ;
+- un serveur Discord neuf, dont vous êtes propriétaire ;
 - une machine allumée en permanence, si vous voulez garder le bot en ligne.
 
 ## 1. Installer le kit
@@ -22,7 +22,7 @@ Sous Linux et macOS :
 ```bash
 python3 -m venv kit
 source kit/bin/activate
-pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc2
+pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc3
 ```
 
 Sous Windows, dans PowerShell :
@@ -30,7 +30,7 @@ Sous Windows, dans PowerShell :
 ```text
 py -m venv kit
 kit\Scripts\Activate.ps1
-pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc2
+pip install git+https://github.com/s-geffroy/discord-alliance-kit@v0.2.0rc3
 ```
 
 Dans un nouveau terminal, relancez la ligne « activate » avant d'utiliser le kit.
@@ -99,25 +99,14 @@ Avant cela, il n'a rien modifié.
 
 À la fin, il affiche une invitation valable 24 heures pour une personne.
 
-### Si votre serveur sert déjà
+### Donner les premiers rôles
 
-Lisez les lignes « Attention » avant de taper `INSTALLER`.
+Dans Discord, faites un clic droit sur votre nom, puis **Rôles**, et cochez le rôle de direction. Invitez
+ensuite vos membres : chaque arrivant devient candidat, et le staff lui donne son rôle, dans Discord ou
+avec `/membre`.
 
-- **Un rôle qui porte le même nom qu'un rôle du fichier est repris**, avec ses porteurs. Ses droits sont
-  remplacés. Vérifiez qui porte déjà un rôle du staff.
-- **Chaque membre sans rôle de l'alliance devient candidat** au premier démarrage du bot. Donnez leur rôle
-  à vos membres actuels pendant l'installation, comme ci-dessous.
-
-### Donner les rôles à vos membres
-
-Le kit crée d'abord les rôles, puis **fait une pause** avant de toucher aux salons. Vos membres gardent
-donc leurs accès pendant ce temps.
-
-1. Dans Discord, faites un clic droit sur un membre, puis **Rôles**, et cochez le sien. N'oubliez pas
-   votre propre rôle.
-2. Quand c'est fait, revenez au terminal et appuyez sur Entrée. L'installation continue.
-
-Avec `--yes`, il n'y a pas de pause : donnez les rôles après `--installer`, puis lancez `--bot-only`.
+Discord crée quelques salons par défaut dans tout serveur neuf. Le kit n'y touche pas et ils restent
+ouverts à tous : supprimez-les s'ils ne vous servent pas.
 
 ### Si l'installation s'interrompt
 
@@ -150,26 +139,25 @@ Changer le statut d'un joueur lui retire ses spécialités ; ses autres rôles s
 |---|---|
 | `--plan` | afficher le plan, hors ligne |
 | `--lien-bot ID` | afficher l'adresse qui invite le bot |
-| `--installer` | installer ou mettre à jour, puis quitter |
+| `--installer` | configurer le serveur, puis quitter |
 | `--run` | installer, puis rester en ligne |
 | `--bot-only` | rester en ligne, sans installer |
 | `--config FICHIER` | votre configuration |
 | `--guild-id ID` | serveur cible, ou variable `DISCORD_GUILD_ID` |
-| `--yes` | installer sans confirmation ni pause ; obligatoire sans terminal |
+| `--yes` | installer sans confirmation ; obligatoire sans terminal |
 | `--icon IMAGE` | changer l'icône du serveur (PNG ou JPEG) |
 | `--webhooks` | avec `--installer` : créer les webhooks prévus et afficher leurs adresses secrètes ; avec `--lien-bot` : demander la permission nécessaire |
 | `--battement FICHIER` | toucher ce fichier toutes les 30 secondes tant que Discord répond |
 
 Codes de sortie : `0` réussite, `1` échec sur Discord, `2` configuration ou commande refusée.
 
-## Modifier votre serveur plus tard
+## Après l'installation
 
-Changez le fichier, vérifiez-le avec `--plan`, puis relancez `--installer`. À savoir :
+Le kit sert à créer le serveur, pas à le gérer ensuite. Faites vos changements directement dans Discord.
 
-- renommer un rôle ou un salon dans le fichier en crée un **nouveau** ; l'ancien reste. Renommez-le
-  d'abord dans Discord, à l'identique, puis dans le fichier ;
-- les accès des salons du kit reviennent à ceux du fichier. Le kit vous prévient avant de le faire ;
-- après chaque installation, **redémarrez le bot permanent** pour qu'il relise le serveur.
+Ne renommez pas et ne supprimez pas les rôles et les salons du fichier : au démarrage, le bot les cherche
+par leur nom. Relancer `--installer` remettrait les droits et les accès
+du fichier ; redémarrez alors le bot.
 
 ## En cas de problème
 

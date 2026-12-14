@@ -6,7 +6,7 @@ et une installation interrompue reprend où elle en était. Rien n'est supprimé
 """
 
 import datetime
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import discord
@@ -181,8 +181,8 @@ async def controler(serveur: discord.Guild, config: Configuration, options: Opti
     _signaler_les_ecarts(controle, salons, avertir)
     if config.fonctions.candidat not in structure.roles and (serveur.member_count or 0) > 2:
         nom = next(r.nom for r in config.roles if r.cle == config.fonctions.candidat)
-        avertir(f"Au démarrage du bot permanent, chaque membre sans rôle de l'alliance recevra « {nom} ». "
-                "Donnez d'abord leur rôle à vos membres actuels, dans Discord.")
+        avertir("Le kit est prévu pour un serveur neuf, et celui-ci a déjà des membres. Vérifiez que c'est le bon. "
+                f"Au démarrage du bot, chaque membre sans rôle de l'alliance recevra « {nom} ».")
     direction = structure.roles.get(config.fonctions.direction)
     if not administrateur and not (direction and direction.permissions.administrator):
         nom = next(r.nom for r in config.roles if r.cle == config.fonctions.direction)
@@ -267,19 +267,10 @@ def _signaler_les_ecarts(c: Controle, salons, avertir):
 
 # --- écriture ------------------------------------------------------------------
 
-async def installer(c: Controle, afficher: Callable[[str], None] = print,
-                    pause: Callable[[], Awaitable[None]] | None = None) -> Structure:
-    """`pause` laisse le temps de donner les rôles dans Discord, avant que les salons ne se ferment."""
-    a_donner = not c.structure.categories or len(c.structure.roles) < len(c.config.roles)
+async def installer(c: Controle, afficher: Callable[[str], None] = print) -> Structure:
     await _regler_serveur(c)
     await _regler_roles(c)
     afficher(f"Rôles prêts : {len(c.structure.roles)}.")
-    if pause and a_donner:
-        await pause()
-        c.structure, _ = await _lire(c.serveur, c.config)
-        perdus = [r.nom for r in c.config.roles if r.cle not in c.structure.roles]
-        if perdus:
-            raise ErreurInstallation(f"Rôle supprimé ou renommé pendant la pause : {', '.join(perdus)}. Relancez.")
     await _regler_salons(c)
     await _relire_les_acces(c)
     afficher(f"Salons prêts et accès vérifiés : {len(c.structure.salons)}.")

@@ -194,8 +194,9 @@ Ils sont tous obligatoires.
 - Chaque guide porte un marqueur stable, `[<TAG>:guide:<salon>]`. Une relance le met à jour au
   lieu de le republier.
 - Une installation interrompue se relance sans créer de doublon.
-- Dans un terminal, elle fait une pause après la création des rôles et avant les salons : le responsable
-  les attribue dans Discord.
+- **[DÉCISION]** Le kit configure un serveur neuf, sans membre. Mettre à jour un serveur utilisé n'est pas
+  son but ; les contrôles servent à reprendre après une coupure et à éviter une erreur de serveur.
+- Les rôles s'attribuent ensuite dans Discord.
 
 **Permissions**
 

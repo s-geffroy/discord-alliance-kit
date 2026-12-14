@@ -20,7 +20,7 @@ MINIMUM = bits(*droits_bot(CONFIG).installation)
 TEXTE, VOCAL, CATEGORIE = 0, 2, 4
 
 
-def lancer(faux, config=CONFIG, options=Options(), pause=None):
+def lancer(faux, config=CONFIG, options=Options()):
     """Une connexion neuve, comme à chaque lancement de la commande. Rend le texte affiché."""
     sortie = []
 
@@ -30,7 +30,7 @@ def lancer(faux, config=CONFIG, options=Options(), pause=None):
         sortie.extend(controle.avertissements)
         avant = len(faux.ecritures)
         assert avant == deroulement.avant, "le contrôle ne doit rien écrire"
-        await installer(controle, sortie.append, pause)
+        await installer(controle, sortie.append)
     deroulement.avant = len(faux.ecritures)
     asyncio.run(deroulement())
     return "\n".join(sortie)
@@ -419,7 +419,8 @@ def test_les_membres_actuels_sont_prevenus_qu_ils_deviendront_candidats():
     faux = FauxDiscord()
     for i in range(5):
         faux.ajouter_membre(i + 1, f"m{i}")
-    assert "« Nouveau »" in lancer(faux)
+    sortie = lancer(faux)
+    assert "« Nouveau »" in sortie and "serveur neuf" in sortie
     assert "« Nouveau »" not in lancer(faux)
 
 
@@ -471,41 +472,3 @@ def test_changer_le_tag_modifie_les_guides_sur_place():
 
 def test_le_droit_webhook_manquant_donne_la_bonne_commande():
     refus(FauxDiscord(MINIMUM), "--lien-bot avec --webhooks", options=Options(webhooks=True))
-
-
-# --- pause pour donner les rôles dans Discord --------------------------------------------
-
-def test_la_pause_vient_apres_les_roles_et_avant_les_salons():
-    faux, pauses = FauxDiscord(MINIMUM), []
-
-    async def pause():
-        pauses.append(([r.nom for r in CONFIG.roles if r.nom in {x["name"] for x in faux.roles.values()}],
-                       len(faux.salons)))
-    lancer(faux, pause=pause)
-    assert pauses == [([r.nom for r in CONFIG.roles], 0)]
-    lancer(faux, pause=pause)
-    assert len(pauses) == 1  # rien de nouveau à donner
-
-
-def test_une_installation_coupee_pendant_la_pause_la_propose_de_nouveau():
-    faux, pauses = FauxDiscord(MINIMUM), []
-
-    async def couper():
-        raise Coupure
-
-    async def pause():
-        pauses.append(1)
-    with pytest.raises(Coupure):
-        lancer(faux, pause=couper)
-    lancer(faux, pause=pause)
-    assert pauses == [1]
-
-
-def test_un_role_supprime_pendant_la_pause_arrete_avant_les_salons():
-    faux = FauxDiscord(MINIMUM)
-
-    async def pause():
-        del faux.roles[faux.role("Joueur")]
-    with pytest.raises(ErreurInstallation, match="Joueur"):
-        lancer(faux, pause=pause)
-    assert faux.salons == {}

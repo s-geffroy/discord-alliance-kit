@@ -29,9 +29,8 @@ class Mode:
 
 
 async def executer(config: Configuration, mode: Mode, serveur_id: int, token: str, *,
-                   options: Options = Options(), demander: Callable[[str], Awaitable[str]] | None = None,
+                   options: Options = Options(), confirmer: Callable[[], Awaitable[bool]],
                    battement: Path | None = None, afficher: Callable[[str], None] = print) -> None:
-    """`demander` pose une question dans le terminal ; None installe sans confirmation ni pause."""
     client = Relais(config, serveur_id, permanent=mode.permanent)
     arret = asyncio.Event()
     for numero in (signal.SIGTERM, signal.SIGINT):
@@ -42,7 +41,7 @@ async def executer(config: Configuration, mode: Mode, serveur_id: int, token: st
     connexion = asyncio.create_task(client.start(token))
     debut_ecriture = asyncio.Event()
     travail = asyncio.create_task(
-        _travailler(client, config, mode, options, demander, afficher, debut_ecriture))
+        _travailler(client, config, mode, options, confirmer, afficher, debut_ecriture))
     demande = asyncio.create_task(arret.wait())
     taches = [travail, demande, connexion]
     if battement:
@@ -92,7 +91,7 @@ def _rendre(tache, connexion=None):
     raise ErreurExecution(texte) from None
 
 
-async def _travailler(client, config, mode, options, demander, afficher, debut_ecriture):
+async def _travailler(client, config, mode, options, confirmer, afficher, debut_ecriture):
     await client.pret.wait()
     serveur = client.get_guild(client.serveur_id)
     if serveur is None:
@@ -107,21 +106,11 @@ async def _travailler(client, config, mode, options, demander, afficher, debut_e
                  "créés ou mis à jour. Le reste est conservé.")
         for avertissement in controle.avertissements:
             afficher(f"Attention : {avertissement}")
-        if demander and await demander("Tapez INSTALLER pour continuer : ") != "INSTALLER":
+        if not await confirmer():
             afficher("Installation annulée : rien n'a été modifié.")
             return
         debut_ecriture.set()
-
-        async def pause():
-            f, noms = config.fonctions, {r.cle: r.nom for r in config.roles}
-            afficher("\nLes rôles existent. Donnez-les maintenant à vos membres, dans Discord : clic droit sur un "
-                     "membre > Rôles.\n"
-                     f"  Membres : « {noms[f.membre]} »   Invités : « {noms[f.invite]} »\n"
-                     f"  Staff : « {noms[f.conseil]} », « {noms[f.direction]} »\n"
-                     "Les salons seront réglés ensuite. Un membre laissé sans rôle deviendra candidat au démarrage "
-                     "du bot.")
-            await demander("Quand c'est fait, appuyez sur Entrée : ")
-        structure = await installer(controle, afficher, pause if demander else None)
+        structure = await installer(controle, afficher)
     else:
         structure = await lire_structure(serveur, config)
         for avertissement in controler_droits(structure, config):

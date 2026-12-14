@@ -3,6 +3,13 @@
 Le kit suit [SemVer](https://semver.org/lang/fr/). Avant la version 1.0.0, le format de la
 configuration peut changer.
 
+## 0.2.0rc3
+
+Version candidate.
+
+- Le kit configure un serveur neuf : la pause de la version 0.2.0rc2 est retirée, et l'installation
+  prévient si le serveur a déjà des membres.
+
 ## 0.2.0rc2
 
 Version candidate.
