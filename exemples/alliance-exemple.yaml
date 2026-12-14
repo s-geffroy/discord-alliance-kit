@@ -1,0 +1,95 @@
+# Exemple de configuration, entièrement fictif. Copiez ce fichier, adaptez-le,
+# puis vérifiez le résultat sans rien créer :
+#
+#   discord-alliance-kit --config mon-alliance.yaml --plan
+#
+# N'écrivez jamais de token ni d'URL de webhook ici.
+
+alliance:
+  nom: "Alliance Exemple"
+  tag: "EXM"
+
+univers: "s999-xx"        # identifiant dans l'adresse du jeu, par exemple s999-xx
+langue: "fr"
+fuseau: "Europe/Paris"
+
+# Du rang le plus bas au plus haut. Les couleurs sont entre guillemets.
+roles:
+  - {cle: nouveau, nom: "Nouveau", couleur: "#95A5A6"}
+  - {cle: visiteur, nom: "Visiteur", couleur: "#95A5A6"}
+  - {cle: joueur, nom: "Joueur", couleur: "#3498DB"}
+  - {cle: economie, nom: "Équipe économie", couleur: "#2ECC71"}
+  - {cle: attaque, nom: "Équipe attaque", couleur: "#C0392B"}
+  - {cle: adjoint, nom: "Adjoint", couleur: "#E67E22"}
+  - {cle: chef, nom: "Chef", couleur: "#F1C40F"}
+
+# Ce que chaque rôle fait pour le bot.
+fonctions:
+  candidat: nouveau       # attribué à l'arrivée
+  invite: visiteur        # diplomate d'une autre alliance
+  membre: joueur          # membre accepté
+  conseil: adjoint        # staff : modération
+  direction: chef         # staff : administration du serveur
+  alerte: attaque         # seul rôle mentionné par /alerte
+  specialites: [economie, attaque]  # n'ouvrent aucun salon
+
+# Accès possibles : tous, candidat, invite, interne (membre et staff), staff.
+categories:
+  - nom: "Accueil"
+    salons:
+      - nom: "regles"
+        type: texte
+        sujet: "Règles du serveur"
+        acces: [tous]
+        lecture_seule: true
+        guide: |-
+          **Bienvenue**
+          Utilisez votre pseudo de jeu exact comme pseudo de serveur.
+          Ne publiez jamais de mot de passe.
+      - nom: "candidatures"
+        type: texte
+        sujet: "Présentez-vous"
+        acces: [candidat, staff]
+        guide: |-
+          **Candidature**
+          Pseudo de jeu :
+          Style de jeu :
+          Motivation :
+      - nom: "diplomatie"
+        type: texte
+        sujet: "Échanges avec les autres alliances"
+        acces: [invite, staff]
+
+  - nom: "Gestion"
+    salons:
+      - {nom: "conseil", type: texte, acces: [staff]}
+      - {nom: "journal", type: texte, sujet: "Journal du bot", acces: [staff], lecture_seule: true}
+
+  - nom: "Alliance"
+    salons:
+      - {nom: "annonces", type: texte, acces: [interne], lecture_seule: true}
+      - {nom: "discussion", type: texte, acces: [interne]}
+      - {nom: "defense", type: texte, sujet: "Demandes d'aide", acces: [interne]}
+      - {nom: "reperage", type: texte, acces: [interne]}
+      - {nom: "planning", type: texte, sujet: "Opérations groupées", acces: [interne]}
+
+  - nom: "Vocal"
+    salons:
+      - {nom: "Salon vocal", type: vocal, acces: [interne]}
+
+bot:
+  salon_invitation: "regles"
+  salon_journal: "journal"
+  salon_alerte: "defense"
+  salons_webhooks: ["reperage"]
+
+# Facultatif : remplace les messages du bot.
+textes:
+  alerte_titre: "ALERTE"
+
+modules:
+  fiches: {actif: true}
+  inactifs: {actif: true, salon: "reperage", alliances_protegees: ["AMI"]}
+  classement: {actif: true, salon: "annonces", heure: "08:00"}
+  operations: {actif: true, salon: "planning"}
+  ghosting: {actif: true}
