@@ -63,6 +63,7 @@ premier commit.
 | `fonctions` | lien entre les fonctions du moteur et les rôles |
 | `categories` | salons : nom, type, sujet, accès, lecture seule, guide |
 | `bot` | salons d'invitation, de journal, d'alerte et de webhooks |
+| `commandes` | noms des commandes dans Discord (facultatif) |
 | `textes` | messages du bot à personnaliser (facultatif) |
 | `modules` | modules activés, salons cibles, réglages |
 
@@ -159,22 +160,22 @@ et la correction attendue. Sont refusés :
 | Mode | Effet |
 |---|---|
 | `--plan` | affiche hors ligne ce qui sera créé ; ni token ni réseau |
-| installation | crée ou met à jour la structure, puis s'arrête |
+| `--lien-bot` | affiche l'adresse d'invitation du bot, avec ses permissions exactes |
+| `--installer` | crée ou met à jour la structure, puis s'arrête |
 | `--run` | installe, puis garde le bot en ligne |
 | `--bot-only` | démarre le bot sans modifier la structure |
 | `--webhooks` | crée les webhooks facultatifs et affiche leurs URL secrètes |
 | `--icon` | applique une image locale au serveur |
-
-La forme exacte de la ligne de commande peut changer, pas les comportements.
 
 Technique : Python 3.12 et `discord.py>=2.6,<3`.
 
 Fonctionnement en conteneur :
 
 - aucune saisie au clavier : le serveur cible vient de `--guild-id` ou de `DISCORD_GUILD_ID` ;
-- le token vient de la seule variable `DISCORD_BOT_TOKEN` ;
+- le token vient de `DISCORD_BOT_TOKEN_FILE` ou de `DISCORD_BOT_TOKEN`, jamais des deux ;
 - l'installation se lance une fois, à la main ; le service permanent tourne en mode bot seul ;
-- une tâche met à jour `/tmp/heartbeat` toutes les 30 s, pour le contrôle de santé ;
+- `--battement FICHIER` touche ce fichier toutes les 30 s tant que Discord répond, pour le contrôle de
+  santé ;
 - SIGTERM ferme proprement la connexion ;
 - l'état persistant va dans `/state`.
 
@@ -225,7 +226,7 @@ Ils sont tous obligatoires.
 | `/specialite` | interne | choisir ses spécialités |
 | `/alerte` | interne | demander une défense groupée |
 
-Les noms des trois premières sont une **[PROPOSITION]**.
+La section `commandes` de la configuration peut les renommer.
 
 ## 8. API publique d'OGame
 
@@ -495,22 +496,20 @@ distinct du serveur de toute alliance.
 
 ## 16. Points ouverts
 
-1. **Permission Administrator.** L'exiger pour installer serait simple, mais le § 10 l'exclut
-   pour un bot tiers, ce que le kit est pour ses utilisateurs. Recommandation : chercher une liste
-   minimale de permissions ; à défaut, n'accorder Administrator que pendant l'installation. Contrainte
-   **[VÉRIFIÉ]** : un bot ne peut donner à un rôle que les permissions qu'il possède. Il ne
-   pourrait donc plus créer de rôle administrateur, ce qui semble souhaitable.
-2. **Épinglage.** **[VÉRIFIÉ]** Depuis le 23 février 2026, Discord exige `PIN_MESSAGES` pour
-   épingler ; `MANAGE_MESSAGES` ne suffit plus. La liste minimale doit l'inclure. Reste à décider si
-   le conseil la reçoit aussi.
+1. **Permission Administrator.** **[DÉCISION]** Le kit ne l'exige pas. Le bot reçoit une liste calculée
+   de permissions. Comme un bot ne donne que ce qu'il possède, le propriétaire coche lui-même
+   « Administrateur » sur le rôle de direction s'il le veut, et le kit ne la retire pas.
+2. **Épinglage.** **[DÉCISION]** Le conseil reçoit `PIN_MESSAGES`, que Discord a séparée de
+   `MANAGE_MESSAGES`.
 3. **Tests et image Docker.** Les règles du dépôt interdisent `.github/workflows/`. Recommandation :
    tout lancer à la main pour la première version. Une intégration continue sans déploiement de
    Pages demande un accord explicite. Le registre de l'image reste à choisir.
-4. **Fichiers servis par Jekyll.** Tout fichier non exclu est publié sur le site. Ajouter le code,
-   les tests, le Dockerfile et les fichiers de projet à `exclude:` dans `_config.yml` avant leur
-   premier push.
-5. **Droits à fixer à l'étape 2.** Ceux de `@everyone` sur le serveur (§ 6), ceux du bot dans les
-   salons privés s'il n'a pas Administrator, et les droits vocaux que le kit ne règle pas
-   (partage d'écran, messages et fichiers dans le salon vocal).
+4. **À confirmer sur un vrai serveur**, que la documentation de Discord ne précise pas :
+   - régler l'accès du rôle du bot lui-même, à la création puis à la modification d'un salon ;
+   - modifier un rôle de direction qui a « Administrateur » quand le bot ne l'a pas ;
+   - la place des rôles créés par rapport à celui du bot sur un serveur neuf ;
+   - le comportement sur un serveur « Communauté ».
+5. **Droits vocaux.** Le partage d'écran et les messages d'un salon vocal suivent les réglages du
+   serveur. Faut-il les régler aussi ?
 6. **Langues.** Les textes du bot sont d'abord en français. Faut-il prévoir l'anglais dès la
    première version ?

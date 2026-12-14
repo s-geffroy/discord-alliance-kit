@@ -5,24 +5,25 @@ de configuration : roles, categories, salons, permissions et guides epingles.
 
 Le kit s'adresse aux createurs d'alliance, meme sans experience du
 developpement. Vous decrivez votre serveur dans un fichier texte au format YAML.
-Le kit le verifie et vous montre la structure obtenue.
+Le kit le verifie, vous montre la structure obtenue, puis la cree sur Discord.
 
 ## Ou en est le projet
 
-Version `0.1.0.dev0`, en developpement. **Le kit ne cree encore rien sur
-Discord.**
+Version candidate `0.2.0rc1`. **Essayez-la d'abord sur un serveur Discord de
+test.** Le guide complet est sur le
+[site de documentation](https://s-geffroy.github.io/discord-alliance-kit/).
 
 | Fonction | Etat |
 |---|---|
 | Verifier votre fichier de configuration | disponible |
 | Afficher le plan du serveur, hors ligne (`--plan`) | disponible |
-| Creer la structure sur Discord | prevu |
-| Bot : accreditations, invitations, alertes | prevu |
+| Creer la structure sur Discord (`--installer`) | a l'essai |
+| Bot : accreditations, invitations, alertes (`--bot-only`) | a l'essai |
 | Modules OGame : fiches, inactifs, classement, operations, ghosting | prevu |
 
 Aucune version stable n'est publiee. Le format du fichier peut encore changer.
 
-Le bot ne se connectera jamais au jeu et n'y automatisera rien. Les donnees du
+Le bot ne se connecte jamais au jeu et n'y automatise rien. Les donnees du
 jeu viendront de l'API publique d'OGame, en lecture seule.
 
 ## Essayer le plan
@@ -127,7 +128,9 @@ pyproject.toml              paquet Python : version minimale, dependances
 compose.yaml, app.yaml      outil de test et declaration pour le VPS
 
 _config.yml                 reglages du site Jekyll
-index.md, 404.html          pages du site
+CHANGELOG.md                versions
+index.md, 404.html, installation.md, configuration.md, securite.md
+                            pages du site
 _includes/                  en-tete et menu, a la place de ceux du theme minima
 _posts/                     articles : AAAA-MM-JJ-titre.md
 _drafts/                    brouillons, non publies (a creer au besoin)
@@ -136,8 +139,8 @@ assets/                     images et fichiers joints du site
 
 ## Site de documentation
 
-Le depot contient aussi un site Jekyll, prevu pour la documentation et construit
-par GitHub Pages. Seule la page d'accueil est ecrite.
+Le depot contient aussi le site de documentation, un site Jekyll construit par
+GitHub Pages. Une nouvelle page s'ajoute a `menu:` dans `_config.yml`.
 
 ### Activer le site
 

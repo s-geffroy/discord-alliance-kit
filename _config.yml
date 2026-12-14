@@ -36,6 +36,12 @@ theme: minima
 # Menu, affiche par _includes/header.html. Le titre du site mene deja a
 # l'accueil. Ajouter ici chaque nouvelle page : url relative (/page/) ou complete.
 menu:
+  - titre: Installation
+    url: /installation/
+  - titre: Configuration
+    url: /configuration/
+  - titre: Sécurité
+    url: /securite/
   - titre: Code source
     url: https://github.com/s-geffroy/discord-alliance-kit
   - titre: Aide

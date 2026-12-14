@@ -12,37 +12,22 @@ développement.
 
 ## Où en est le projet
 
-Le kit est en développement. **Il ne crée encore rien sur Discord.**
+La version 0.2 est une **version candidate**. Essayez-la d'abord sur un serveur Discord de test.
 
 | Fonction | État |
 |---|---|
-| Vérifier votre fichier de configuration | disponible |
-| Afficher le plan du serveur, hors ligne | disponible |
-| Créer les rôles et les salons sur Discord | prévu |
-| Bot : admissions, invitations, alertes | prévu |
+| Vérifier votre fichier et afficher le plan, hors ligne | disponible |
+| Créer les rôles, les salons et les accès sur Discord | à l'essai |
+| Bot : candidats, invitations, spécialités, alertes, journal | à l'essai |
 | Fiches des joueurs, inactifs, classement quotidien | prévu |
 | Opérations groupées et calculateur de ghosting | prévu |
 
-## Essayer
+## Commencer
 
-Il vous faut [Python 3.12 ou plus](https://www.python.org/downloads/) et
-[Git](https://git-scm.com/downloads). Ni bot, ni token, ni serveur Discord ne sont nécessaires.
-
-1. Installez le kit dans un terminal :
-
-   ```bash
-   pip install git+https://github.com/s-geffroy/discord-alliance-kit
-   ```
-
-2. Copiez
-   [l'exemple fictif](https://github.com/s-geffroy/discord-alliance-kit/blob/main/exemples/alliance-exemple.yaml)
-   dans un fichier `mon-alliance.yaml`, puis adaptez-le.
-
-3. Affichez le plan :
-
-   ```bash
-   discord-alliance-kit --config mon-alliance.yaml --plan
-   ```
+1. [Installez le kit et affichez un premier plan]({{ '/installation/' | relative_url }}), sans bot ni
+   token.
+2. [Adaptez la configuration]({{ '/configuration/' | relative_url }}) à votre alliance.
+3. [Lisez la page Sécurité]({{ '/securite/' | relative_url }}) avant d'inviter le bot.
 
 Si le fichier contient des erreurs, le kit les liste toutes, en français.
 

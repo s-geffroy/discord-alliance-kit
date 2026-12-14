@@ -87,6 +87,10 @@ bot:
 textes:
   alerte_titre: "ALERTE"
 
+# Facultatif : noms des commandes dans Discord, en minuscules et sans espace.
+# commandes:
+#   membre: "valider"
+
 modules:
   fiches: {actif: true}
   inactifs: {actif: true, salon: "reperage", alliances_protegees: ["AMI"]}

@@ -5,7 +5,8 @@ from pathlib import Path
 import yaml
 
 RACINE = Path(__file__).resolve().parent.parent
-FICHIERS_DU_SITE = {"index.md", "404.html", "_config.yml", "_posts", "_drafts", "_includes", "assets"}
+PAGES = {"installation.md", "configuration.md", "securite.md"}
+FICHIERS_DU_SITE = PAGES | {"index.md", "404.html", "_config.yml", "_posts", "_drafts", "_includes", "assets"}
 EXCLUSIONS_D_ORIGINE = {
     "CLAUDE.md", "README.md", "app.yaml", "compose.yaml", "specs", "vendor", "Gemfile", "Gemfile.lock",
 }
@@ -71,3 +72,38 @@ def test_le_site_declare_une_icone_d_onglet():
     assert (RACINE / "assets" / "icone.svg").is_file()
     for attendu in ("{%- seo -%}", "{%- feed_meta -%}", "/assets/main.css"):
         assert attendu in tete
+
+
+def test_chaque_page_du_menu_existe_et_chaque_page_est_au_menu():
+    config = yaml.safe_load((RACINE / "_config.yml").read_text(encoding="utf-8"))
+    adresses = set()
+    for page in PAGES:
+        entete = yaml.safe_load((RACINE / page).read_text(encoding="utf-8").split("---")[1])
+        assert entete["layout"] == "page" and entete["title"]
+        adresses.add(entete["permalink"])
+    assert {lien["url"] for lien in config["menu"] if lien["url"].startswith("/")} == adresses
+
+
+def test_la_documentation_suit_le_code():
+    """Options, permissions, commandes et textes cités par les pages."""
+    import discord  # noqa: F401  (chargé par les modules vérifiés)
+    from conftest import EXEMPLE
+    from discord_alliance_kit import __version__
+    from discord_alliance_kit.configuration import COMMANDES, TEXTES_PAR_DEFAUT, charger
+    from discord_alliance_kit.permissions import NOMS_DISCORD, droits_bot
+    lire = {p: (RACINE / p).read_text(encoding="utf-8") for p in PAGES | {"CHANGELOG.md"}}
+    for droit in droits_bot(charger(EXEMPLE)).permanent:
+        assert NOMS_DISCORD[droit] in lire["securite.md"], droit
+    for nom in (*COMMANDES, *TEXTES_PAR_DEFAUT):
+        assert f"`{nom}`" in lire["configuration.md"], nom
+    aide = (RACINE / "src/discord_alliance_kit/cli.py").read_text(encoding="utf-8")
+    options = set(re.findall(r'"(--[a-z-]+)"', aide))
+    citees = set(re.findall(r"(?<![\w-])--[a-z][a-z-]+", " ".join(lire.values()))) - {"--upgrade", "--force-reinstall"}
+    assert citees <= options and options - {"--version"} <= set(re.findall(r"--[a-z-]+", lire["installation.md"]))
+    assert f"## {__version__}" in lire["CHANGELOG.md"]
+
+
+def test_l_exemple_yaml_de_la_documentation_est_accepte():
+    from discord_alliance_kit.configuration import analyser
+    page = (RACINE / "configuration.md").read_text(encoding="utf-8")
+    analyser(re.search(r"```yaml\n(alliance:.*?)```", page, re.DOTALL)[1])
