@@ -23,6 +23,9 @@ MAX_SALONS = 500  # catégories comprises
 MAX_ROLES = 250
 
 MAX_TITRE_ALERTE = 200  # laisse la place de la mention et de la description
+MAX_SPECIALITES = 23  # Discord limite un choix à 25 ; deux servent à « aucune » et « toutes »
+
+COMMANDES = ("membre", "invite", "candidat", "invitation", "specialite", "alerte")
 
 TEXTES_PAR_DEFAUT = {
     "alerte_titre": "ALERTE ROUGE",
@@ -30,7 +33,10 @@ TEXTES_PAR_DEFAUT = {
     "bot_en_ligne": "Bot en ligne.",
     "refus_acces": "Accréditation insuffisante.",
     "hors_service": "Commande non disponible ici.",
+    "specialite_aucune": "Aucune",
+    "specialite_toutes": "Toutes",
 }
+_MAX_TEXTES = {"alerte_titre": MAX_TITRE_ALERTE, "specialite_aucune": MAX_NOM, "specialite_toutes": MAX_NOM}
 
 # Réglages de chaque module, en plus de « actif ».
 MODULES = {
@@ -139,6 +145,7 @@ class Configuration:
     bot: Bot
     textes: dict[str, str]
     modules: dict[str, dict]
+    commandes: dict[str, str]  # fonction -> nom affiché dans Discord
 
     @property
     def nom_serveur(self):
@@ -329,7 +336,7 @@ class _Validation:
         donnees = self.section(
             donnees, "",
             ("alliance", "univers", "langue", "fuseau", "roles", "fonctions", "categories", "bot"),
-            ("textes", "modules")) or {}
+            ("textes", "modules", "commandes")) or {}
         nom, tag = self.alliance(donnees.get("alliance", _ABSENT))
         univers = self.univers(donnees.get("univers", _ABSENT))
         langue = self.langue(donnees.get("langue", _ABSENT))
@@ -341,10 +348,11 @@ class _Validation:
         bot = self.bot(donnees.get("bot", _ABSENT), salons, fonctions)
         textes = self.textes(donnees.get("textes") or {})
         modules = self.modules(donnees.get("modules") or {}, salons, fonctions)
+        commandes = self.commandes(donnees.get("commandes") or {})
         if self.erreurs:
             raise ErreurConfiguration(self.erreurs)
         return Configuration(nom, tag, univers, langue, fuseau, roles, fonctions,
-                             categories, bot, textes, modules)
+                             categories, bot, textes, modules, commandes)
 
     def alliance(self, valeur):
         if valeur is _ABSENT or (valeur := self.section(valeur, "alliance", ("nom", "tag"))) is None:
@@ -431,7 +439,10 @@ class _Validation:
         if trouves["alerte"] is not None and trouves["alerte"] in (trouves["candidat"], trouves["invite"]):
             self.erreur("fonctions.alerte", "ce rôle ne voit pas le salon d'alerte.")
         specialites = []
-        for i, brut in enumerate(self.liste(valeur.get("specialites"), "fonctions.specialites", vide_permise=True)):
+        bruts = self.liste(valeur.get("specialites"), "fonctions.specialites", vide_permise=True)
+        if len(bruts) > MAX_SPECIALITES:
+            self.erreur("fonctions.specialites", f"{MAX_SPECIALITES} spécialités au plus.")
+        for i, brut in enumerate(bruts):
             chemin = f"fonctions.specialites[{i}]"
             cle = self.role_connu(brut, chemin, cles)
             if cle is None:
@@ -580,8 +591,20 @@ class _Validation:
     def textes(self, valeur):
         valeur = self.section(valeur, "textes", (), tuple(TEXTES_PAR_DEFAUT)) or {}
         return TEXTES_PAR_DEFAUT | {
-            cle: self.texte(v, f"textes.{cle}", MAX_TITRE_ALERTE if cle == "alerte_titre" else MAX_MESSAGE)
+            cle: self.texte(v, f"textes.{cle}", _MAX_TEXTES.get(cle, MAX_MESSAGE))
             for cle, v in valeur.items() if cle in TEXTES_PAR_DEFAUT}
+
+    def commandes(self, valeur):
+        valeur = self.section(valeur, "commandes", (), COMMANDES) or {}
+        noms, vus = {}, set()
+        for fonction in COMMANDES:
+            chemin = f"commandes.{fonction}"
+            nom = self.texte(valeur.get(fonction, fonction), chemin)
+            if nom and (not re.fullmatch(r"[-_\w]{1,32}", nom) or nom != nom.lower()):
+                self.erreur(chemin, "32 caractères au plus, en minuscules, sans espace ni « / ».")
+            self.unique(nom, chemin, vus)
+            noms[fonction] = nom
+        return noms
 
     def modules(self, valeur, salons, fonctions):
         valeur = self.section(valeur, "modules", (), tuple(MODULES)) or {}

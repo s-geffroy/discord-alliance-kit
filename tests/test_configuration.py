@@ -166,6 +166,20 @@ REFUS = {
     "titre d'alerte trop long": (lambda d: d["textes"].update(alerte_titre="a" * 201), "200 caractères"),
     "lecture seule sur un vocal": (
         lambda d: salon(d, "Salon vocal").update(lecture_seule=True), "salons[0].lecture_seule : "),
+    "commande inconnue": (lambda d: d.update(commandes={"bannir": "x"}), "commandes.bannir : clé inconnue"),
+    "commande avec majuscule": (lambda d: d.update(commandes={"membre": "Valider"}), "commandes.membre : "),
+    "commande avec espace": (lambda d: d.update(commandes={"membre": "mon membre"}), "commandes.membre : "),
+    "commande avec barre": (lambda d: d.update(commandes={"membre": "/membre"}), "commandes.membre : "),
+    "commande trop longue": (lambda d: d.update(commandes={"membre": "a" * 33}), "commandes.membre : "),
+    "commandes identiques": (lambda d: d.update(commandes={"membre": "x", "invite": "x"}), "commandes.invite : "),
+    "commande prenant le nom d'une autre": (lambda d: d.update(commandes={"membre": "alerte"}), "est déjà utilisé"),
+    "libelle de specialite trop long": (
+        lambda d: d["textes"].update(specialite_aucune="a" * 101), "textes.specialite_aucune : "),
+    "trop de specialites": (
+        lambda d: (d["roles"].__setitem__(slice(3, 3), [
+            {"cle": f"s{i}", "nom": f"S{i}", "couleur": "#000000"} for i in range(24)]),
+            d["fonctions"].update(specialites=[f"s{i}" for i in range(24)])),
+        "fonctions.specialites : 23"),
     "liste vide": (lambda d: d.update(roles=[]), "roles : une liste non vide"),
 }
 
@@ -403,3 +417,11 @@ def test_des_alias_imbriques_ne_produisent_pas_un_message_demesure(donnees):
     bombe = "x: &a0 [z, z]\n" + "".join(f"x{i}: &a{i} [*a{i - 1}, *a{i - 1}]\n" for i in range(1, 40))
     trouvees = erreurs(bombe + "roles:\n  - {cle: a, nom: A, couleur: *a39}\n")
     assert sum(map(len, trouvees)) < 10_000
+
+
+def test_les_commandes_gardent_leur_nom_par_defaut_sauf_choix_contraire(donnees):
+    assert charger(EXEMPLE).commandes == {nom: nom for nom in (
+        "membre", "invite", "candidat", "invitation", "specialite", "alerte")}
+    donnees["commandes"] = {"membre": "accréditer", "invite": "membre"}
+    commandes = analyser(yaml.safe_dump(donnees)).commandes
+    assert (commandes["membre"], commandes["invite"], commandes["alerte"]) == ("accréditer", "membre", "alerte")

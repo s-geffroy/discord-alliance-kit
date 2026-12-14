@@ -57,7 +57,7 @@ ne sort qu'après cet essai.
 | Clé | Contenu |
 |---|---|
 | `commandes` (facultatif) | nom de chaque commande : `membre`, `invite`, `candidat`, `invitation`, `specialite`, `alerte` |
-| `textes` | libellés « aucune » et « toutes » de `/specialite`, messages du journal |
+| `textes` | libellés « aucune » et « toutes » de `/specialite` |
 
 Les noms de commandes suivent les règles de Discord : 1 à 32 caractères, en minuscules, sans espace, et
 tous différents. `/specialite` propose chaque spécialité, « aucune » et « toutes » ; Discord limite ces
