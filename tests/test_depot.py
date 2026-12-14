@@ -53,3 +53,11 @@ def test_le_site_n_a_plus_de_valeur_provisoire():
     assert config["baseurl"] == "/discord-alliance-kit"
     assert "Une ligne pour dire" not in config["description"] and config["author"] != "Auteur"
     assert "Remplace ce texte" not in (RACINE / "index.md").read_text(encoding="utf-8")
+
+
+def test_le_menu_du_site_ne_montre_pas_la_page_d_erreur():
+    # Sans « header_pages », le thème minima met toutes les pages titrées au menu.
+    config = yaml.safe_load((RACINE / "_config.yml").read_text(encoding="utf-8"))
+    assert config.get("header_pages"), "menu non défini"
+    assert "404.html" not in config["header_pages"]
+    assert all((RACINE / page).is_file() for page in config["header_pages"])

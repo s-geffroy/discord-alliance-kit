@@ -33,6 +33,11 @@ baseurl: "/discord-alliance-kit"
 
 theme: minima
 
+# Pages du menu. Sans cette liste, minima y met aussi la page 404. Ajouter ici
+# chaque nouvelle page de documentation.
+header_pages:
+  - index.md
+
 # Greffons. Le constructeur de GitHub Pages tourne en SAFE MODE : il ne charge
 # que les greffons de sa liste blanche, quoi qu'on ecrive ici, et ignore
 # purement et simplement tout fichier depose dans _plugins/. La liste a jour
