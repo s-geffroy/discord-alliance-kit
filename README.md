@@ -103,10 +103,11 @@ sudo appctl run tests pytest
 ```
 
 Apres un changement de `tests/requirements.txt` ou de `tests/Dockerfile`,
-reconstruisez d'abord l'image :
+reconstruisez d'abord l'image. `appctl build` ignore les services a profil : il
+faut un compte qui a acces a Docker.
 
 ```bash
-sudo appctl build tests
+docker compose --profile cli build tests
 ```
 
 Pour essayer la commande sans installer le paquet :

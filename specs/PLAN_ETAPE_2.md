@@ -1,6 +1,7 @@
 # Plan de l'étape 2 : installation sur Discord et bot
 
-Validé le 2026-12-14, avec les trois recommandations du § 1. Spécification : [SPEC.md](SPEC.md), § 5, 6, 7, 11 et 16.
+Validé le 2026-12-14, avec les trois recommandations du § 1. Tâches 1 à 7 réalisées ; revues de la
+tâche 8 traitées. Restent la publication de `v0.2.0rc1` et l'essai réel (tâche 9). Spécification : [SPEC.md](SPEC.md), § 5, 6, 7, 11 et 16.
 
 **But :** installer la structure sur un vrai serveur Discord, puis faire tourner le bot, avec tous les
 garde-fous de la spécification et sans exiger Administrator.
