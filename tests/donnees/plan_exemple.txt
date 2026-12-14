@@ -1,0 +1,31 @@
+[EXM] Alliance Exemple
+
+Rôles (haut → bas) :
+  Chef
+  Adjoint
+  Équipe attaque
+  Équipe économie
+  Joueur
+  Visiteur
+  Nouveau
+
+Accueil
+  # regles | everyone | lecture seule
+  # candidatures | nouveau, adjoint, chef
+  # diplomatie | visiteur, adjoint, chef
+
+Gestion
+  # conseil | adjoint, chef
+  # journal | adjoint, chef | lecture seule
+
+Alliance
+  # annonces | joueur, adjoint, chef | lecture seule
+  # discussion | joueur, adjoint, chef
+  # defense | joueur, adjoint, chef
+  # reperage | joueur, adjoint, chef
+  # planning | joueur, adjoint, chef
+
+Vocal
+  ♫ Salon vocal | joueur, adjoint, chef
+
+Aucun salon existant hors de cette structure ne sera supprimé.
