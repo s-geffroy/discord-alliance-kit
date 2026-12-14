@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "discord-alliance-kit"
+description = "Installe et anime le serveur Discord d'une alliance OGame, à partir d'un fichier YAML."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dynamic = ["version"]
+dependencies = [
+  "discord.py>=2.6,<3",
+  "PyYAML>=6.0.2,<7",
+  "tzdata; platform_system == 'Windows'",
+]
+
+[project.scripts]
+discord-alliance-kit = "discord_alliance_kit.cli:main"
+
+[project.urls]
+Source = "https://github.com/s-geffroy/discord-alliance-kit"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "discord_alliance_kit.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider -ra --strict-markers"
+filterwarnings = ["error", "ignore:'audioop' is deprecated:DeprecationWarning"]

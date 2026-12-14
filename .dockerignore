@@ -1,0 +1,4 @@
+# L'image de test n'a besoin que de la liste des dependances.
+*
+!tests/requirements.txt
+.reference/

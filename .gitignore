@@ -17,3 +17,14 @@ Gemfile.lock
 # Marqueur local du VPS, lu par scripts/infra-reconcile.sh : il dit que cette
 # application redemarre au boot de CETTE machine. Rien a faire dans un depot.
 .autostart
+
+# Temoin prive de non-regression : donnees d'une alliance reelle. Ce depot est
+# public, historique compris : ne jamais forcer son ajout.
+.reference/
+
+# Python
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/

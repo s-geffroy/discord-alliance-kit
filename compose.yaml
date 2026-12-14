@@ -1,17 +1,42 @@
-# Aucun conteneur : le site est construit et heberge par GitHub Pages.
+# Le site est construit et heberge par GitHub Pages : aucun service ne tourne
+# ici, et app.yaml n'en declare aucun.
 #
-# Ce fichier existe quand meme parce qu'appctl exige un compose.yaml pour toute
-# application. Docker Compose, lui, repond « no service selected » ET sort en 1
-# sur un fichier sans service : c'est appctl qui reconnait le cas, le dit, et
-# sort en 0 -- sans quoi `workon new` echouerait au premier demarrage.
+# Ce fichier declare un seul OUTIL, qui ne demarre jamais de lui-meme :
+#   tests -- la suite pytest du kit, derriere le profil 'cli'. `appctl up`
+#            l'ignore ; `appctl run` le lance dans un conteneur jetable.
 #
-# Ne mets rien ici pour « construire le site en local ». Le constructeur de
-# GitHub Pages est un Jekyll 3.10 en safe mode, avec une liste blanche de
-# greffons : un build local avec une autre version, ou avec des greffons libres,
-# donnerait un resultat different de ce qui sera publie. On aurait deux verites
-# au lieu d'une.
+#   sudo appctl run tests pytest
+#   sudo appctl build tests      apres un changement de tests/requirements.txt
 #
-# Si un jour ce projet a besoin d'un outil qui tourne (un optimiseur d'images,
-# un convertisseur), c'est ici qu'il se declare, avec son exposition dans
-# app.yaml.
-services: {}
+# Ne mets rien ici pour « construire le site en local » : le constructeur de
+# GitHub Pages est un Jekyll 3.10 en safe mode, et un build local donnerait un
+# resultat different de ce qui sera publie.
+services:
+  tests:
+    build:
+      context: .
+      dockerfile: tests/Dockerfile
+    profiles: ["cli"]
+    working_dir: /work
+    # Lecture seule : un test ne peut pas modifier le depot.
+    volumes:
+      - .:/work:ro
+    # uid et gid de l'utilisateur applicatif sur CE VPS.
+    user: "1009:1009"
+    networks:
+      - internal
+    environment:
+      HOME: /tmp
+      PYTHONPATH: /work/src
+      PYTHONDONTWRITEBYTECODE: "1"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+          pids: 256
+
+networks:
+  internal:
+    name: discord-alliance-kit-internal
+    external: true

@@ -1,0 +1,30 @@
+"""Le dépôt porte à la fois un paquet Python et un site Jekyll public."""
+from pathlib import Path
+
+import yaml
+
+RACINE = Path(__file__).resolve().parent.parent
+FICHIERS_DU_SITE = {"index.md", "404.html", "_config.yml", "_posts", "_drafts", "assets"}
+EXCLUSIONS_D_ORIGINE = {
+    "CLAUDE.md", "README.md", "app.yaml", "compose.yaml", "specs", "vendor", "Gemfile", "Gemfile.lock",
+}
+
+
+def exclusions():
+    config = yaml.safe_load((RACINE / "_config.yml").read_text(encoding="utf-8"))
+    return {entree.rstrip("/") for entree in config["exclude"]}
+
+
+def test_rien_hors_du_site_n_est_publie_par_jekyll():
+    # Jekyll ignore de lui-même les noms qui commencent par un point.
+    visibles = {p.name for p in RACINE.iterdir() if not p.name.startswith(".")}
+    assert visibles - FICHIERS_DU_SITE - exclusions() == set()
+
+
+def test_les_exclusions_d_origine_sont_conservees():
+    assert EXCLUSIONS_D_ORIGINE <= exclusions()
+
+
+def test_le_temoin_prive_est_ignore_par_git_et_par_docker():
+    for fichier in (".gitignore", ".dockerignore"):
+        assert ".reference/" in (RACINE / fichier).read_text(encoding="utf-8").splitlines()

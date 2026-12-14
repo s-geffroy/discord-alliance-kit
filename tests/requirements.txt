@@ -1,0 +1,5 @@
+# Versions figees de l'image de test. Apres un changement :
+#   sudo appctl build tests
+discord.py==2.7.1
+PyYAML==6.0.4
+pytest==9.2.0

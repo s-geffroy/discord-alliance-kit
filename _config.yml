@@ -51,6 +51,13 @@ exclude:
   - vendor/
   - Gemfile
   - Gemfile.lock
+  # Le code du kit. tests/test_depot.py echoue si une entree manque.
+  - src/
+  - tests/
+  - exemples/
+  - pyproject.toml
+  - LICENSE
+  - CHANGELOG.md
 
 # Domaine personnalise : ce n'est PAS un reglage de ce fichier. C'est un fichier
 # CNAME a la racine du depot, plus des enregistrements chez le registrar :
