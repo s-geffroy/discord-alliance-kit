@@ -128,6 +128,7 @@ compose.yaml, app.yaml      outil de test et declaration pour le VPS
 
 _config.yml                 reglages du site Jekyll
 index.md, 404.html          pages du site
+_includes/                  en-tete et menu, a la place de ceux du theme minima
 _posts/                     articles : AAAA-MM-JJ-titre.md
 _drafts/                    brouillons, non publies (a creer au besoin)
 assets/                     images et fichiers joints du site

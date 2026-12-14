@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 RACINE = Path(__file__).resolve().parent.parent
-FICHIERS_DU_SITE = {"index.md", "404.html", "_config.yml", "_posts", "_drafts", "assets"}
+FICHIERS_DU_SITE = {"index.md", "404.html", "_config.yml", "_posts", "_drafts", "_includes", "assets"}
 EXCLUSIONS_D_ORIGINE = {
     "CLAUDE.md", "README.md", "app.yaml", "compose.yaml", "specs", "vendor", "Gemfile", "Gemfile.lock",
 }
@@ -55,9 +55,19 @@ def test_le_site_n_a_plus_de_valeur_provisoire():
     assert "Remplace ce texte" not in (RACINE / "index.md").read_text(encoding="utf-8")
 
 
-def test_le_menu_du_site_ne_montre_pas_la_page_d_erreur():
-    # Sans « header_pages », le thème minima met toutes les pages titrées au menu.
+def test_le_menu_du_site_ne_contient_que_des_liens_choisis():
+    # Le menu d'origine de minima liste toutes les pages titrées, 404 comprise.
     config = yaml.safe_load((RACINE / "_config.yml").read_text(encoding="utf-8"))
-    assert config.get("header_pages"), "menu non défini"
-    assert "404.html" not in config["header_pages"]
-    assert all((RACINE / page).is_file() for page in config["header_pages"])
+    entete = (RACINE / "_includes" / "header.html").read_text(encoding="utf-8")
+    assert "site.menu" in entete and "site.pages" not in entete
+    assert config["menu"]
+    for lien in config["menu"]:
+        assert lien["titre"] and "404" not in lien["url"] and lien["url"] != "/"
+
+
+def test_le_site_declare_une_icone_d_onglet():
+    tete = (RACINE / "_includes" / "head.html").read_text(encoding="utf-8")
+    assert '<link rel="icon" type="image/svg+xml" href="{{ "/assets/icone.svg" | relative_url }}">' in tete
+    assert (RACINE / "assets" / "icone.svg").is_file()
+    for attendu in ("{%- seo -%}", "{%- feed_meta -%}", "/assets/main.css"):
+        assert attendu in tete

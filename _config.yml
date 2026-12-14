@@ -33,10 +33,13 @@ baseurl: "/discord-alliance-kit"
 
 theme: minima
 
-# Pages du menu. Sans cette liste, minima y met aussi la page 404. Ajouter ici
-# chaque nouvelle page de documentation.
-header_pages:
-  - index.md
+# Menu, affiche par _includes/header.html. Le titre du site mene deja a
+# l'accueil. Ajouter ici chaque nouvelle page : url relative (/page/) ou complete.
+menu:
+  - titre: Code source
+    url: https://github.com/s-geffroy/discord-alliance-kit
+  - titre: Aide
+    url: https://github.com/s-geffroy/discord-alliance-kit/issues
 
 # Greffons. Le constructeur de GitHub Pages tourne en SAFE MODE : il ne charge
 # que les greffons de sa liste blanche, quoi qu'on ecrive ici, et ignore

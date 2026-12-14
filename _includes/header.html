@@ -1,0 +1,21 @@
+{%- comment -%} Remplace l'en-tête de minima 2.5 : le menu vient de « menu: » dans _config.yml. {%- endcomment -%}
+<header class="site-header" role="banner">
+  <div class="wrapper">
+    <a class="site-title" rel="author" href="{{ "/" | relative_url }}">{{ site.title | escape }}</a>
+    <nav class="site-nav" aria-label="Menu principal">
+      <input type="checkbox" id="nav-trigger" class="nav-trigger" aria-label="Ouvrir le menu">
+      <label for="nav-trigger">
+        <span class="menu-icon">
+          <svg viewBox="0 0 18 15" width="18" height="15" aria-hidden="true">
+            <path d="M0 0h18v3H0zM0 6h18v3H0zM0 12h18v3H0z"/>
+          </svg>
+        </span>
+      </label>
+      <div class="trigger">
+        {%- for lien in site.menu -%}
+        <a class="page-link" href="{{ lien.url | relative_url }}">{{ lien.titre | escape }}</a>
+        {%- endfor -%}
+      </div>
+    </nav>
+  </div>
+</header>
